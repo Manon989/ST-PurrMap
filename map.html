@@ -743,6 +743,7 @@ async function clearEngineCache(){
 
 function backendInk(m,p){
  const box=$('engineStatus'),retry=$('engineRetry');
+ if(m.kind==='house'&&p.semanticHouse){if(box)box.textContent='通用建筑规划 · '+houseProfileLabels[p.houseProfile]+' · 本地绘制 · 零模型请求';if(retry)retry.hidden=true;return '';}
  if(!['world','city','house'].includes(m.kind)||!embedded||preview){if(box)box.textContent='本地前端绘制 · 零模型请求';if(retry)retry.hidden=true;return '';}
  if(!backendEnabled){if(box)box.textContent='后端精绘已关闭';if(retry)retry.hidden=true;return '';}
  let item=backendResults.get(p);
@@ -790,7 +791,91 @@ function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embed
  pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-inferred-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'inferred'):'')+'</g><g class="pm-recorded-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'recorded'):atlasLinks(m,p))+'</g><g class="pm-human-scenery" pointer-events="none" aria-hidden="true">'+heritage+'</g>'+atlasLabels(m,p,regionalData);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}
+/* Purpose-driven single-floor building planner. Geometry and circulation
+ are shared by all packs; only rendering is theme-specific. */
+const houseProfileLabels={home:'住宅',courtyard:'庭院府邸',lodging:'旅店客房',public:'公共建筑',service:'工作与服务空间'};
+function houseProfile(m){
+ const name=String(m.name||''),nodes=m.nodes||[],specs=nodes.map(houseRoomSpec);
+ if(/客栈|客棧|旅店|酒店|旅馆|旅館|宾馆|賓館|hotel|inn\b|hostel/i.test(name))return 'lodging';
+ if(/医院|醫院|诊所|診所|工厂|工廠|实验室|實驗室|工作室|仓库|倉庫|hospital|clinic|factory|laboratory|office/i.test(name))return 'service';
+ if(/学校|學校|书院|書院|图书馆|圖書館|会馆|會館|商场|商場|剧院|劇院|酒楼|酒樓|museum|school|library|theatre|restaurant/i.test(name))return 'public';
+ if(/王府|府邸|庄园|莊園|宫殿|宮殿|四合院|庭院|courtyard|manor|palace/i.test(name))return 'courtyard';
+ if(/公寓|住宅|私宅|别墅|別墅|apartment|home|residence|villa/i.test(name))return 'home';
+ if(specs.filter(x=>x.purpose==='bed').length>=4&&specs.some(x=>x.purpose==='hall'))return 'lodging';
+ if(specs.some(x=>x.role==='court'))return 'courtyard';
+ if(specs.filter(x=>x.access==='service').length>specs.length*.55)return 'service';
+ return 'home';
+}
 function buildHousePlan(m){
+ const nodes=m.nodes||[],count=nodes.length,family=houseFamily(m),profile=houseProfile(m);
+ const W=Math.max(800,m.width||800,Math.min(4800,Math.ceil(Math.sqrt(count)*205/800)*800)),H=Math.max(600,m.height||600,Math.min(3600,Math.ceil(Math.sqrt(count)*155/600)*600));
+ if(!count)return {W,H,rooms:[],doors:[],byId:new Map(),family,houseProfile:profile,semanticHouse:true,connected:true};
+ const r=rng((m.seed||m.name)+'/semantic-plan-v1'),specs=nodes.map(n=>({n,...houseRoomSpec(n),j:r()})),entry=specs.find(v=>v.role==='gate'),corridors=specs.filter(v=>v.role==='corridor'),other=specs.filter(v=>v!==entry&&v.role!=='corridor');
+ const priority={public:0,service:1,neutral:2,quiet:3,private:4};
+ const roomSize=v=>{
+  if(v.role==='court')return [profile==='courtyard'?12:9,9];
+  if(v.role==='gate')return [4,5];
+  if(v.purpose==='hall')return [profile==='public'?12:profile==='lodging'?10:9,8];
+  if(v.purpose==='dining')return [8,7];
+  if(v.purpose==='bath'||v.purpose==='store')return [4,5];
+  if(v.purpose==='bed')return [profile==='lodging'?6:7,7];
+  if(v.purpose==='kitchen'||v.purpose==='medicine')return [6,6];
+  if(v.purpose==='workshop')return [8,7];
+  if(v.purpose==='study')return [6,6];
+  return [6,6];
+ };
+ // A courtyard is inferred only for an explicitly courtyard-like
+ // building. It has no story ID and is never saved as a place.
+ if(profile==='courtyard'&&!other.some(v=>v.role==='court'))other.push({n:null,role:'court',purpose:'garden',access:'public',j:-1});
+ other.sort((a,b)=>priority[a.access]-priority[b.access]||Number(b.purpose==='hall')-Number(a.purpose==='hall')||Number(b.role==='court')-Number(a.role==='court')||a.j-b.j);
+ const roomList=other.map(v=>{const [w,h]=roomSize(v);return {...v,w:w+(profile==='lodging'&&v.purpose==='bed'?0:Math.floor(r()*2)),h};});
+ const maxPerWing=Math.max(4,Math.min(18,Math.ceil(Math.sqrt(Math.max(1,count))*2.2))),wingCount=Math.max(1,Math.ceil(roomList.length/maxPerWing),Math.ceil(corridors.length/8));
+ const rooms=[],doors=[],byId=new Map(),wings=Array.from({length:wingCount},()=>[]),add=(x,y,w,h,role,v=null)=>{const b={key:'s'+rooms.length,x,y,w,h,role};if(v?.n)b.node=v.n;rooms.push(b);return b;};
+ // Place public rooms near entry and use the remaining branches for
+ // private rooms. Hotels keep regular guest-room frontage.
+ roomList.forEach((v,i)=>wings[Math.min(wingCount-1,Math.floor(i*wingCount/Math.max(1,roomList.length)))].push(v));
+ const join=(a,b)=>{
+  let d=null;
+  if(a.x+a.w===b.x||b.x+b.w===a.x){const lo=Math.max(a.y,b.y),hi=Math.min(a.y+a.h,b.y+b.h);if(hi-lo>=2)d={x:a.x+a.w===b.x?b.x:a.x,y:(lo+hi)/2,v:true,len:hi-lo};}
+  if(!d&&(a.y+a.h===b.y||b.y+b.h===a.y)){const lo=Math.max(a.x,b.x),hi=Math.min(a.x+a.w,b.x+b.w);if(hi-lo>=2)d={x:(lo+hi)/2,y:a.y+a.h===b.y?b.y:a.y,v:false,len:hi-lo};}
+  if(!d)throw Error('通行空间未相邻');doors.push({...d,a:a.key,b:b.key});
+ };
+ const sections=[];let y=0,ci=0,maximumX=0;
+ for(let wi=0;wi<wings.length;wi++){
+  const north=[],south=[];let nw=0,sw=0;
+  for(const v of wings[wi]){const top=profile==='courtyard'&&v.role==='court'?true:nw===sw?r()<.5:nw<sw;(top?north:south).push(v);if(top)nw+=v.w;else sw+=v.w;}
+  const nh=Math.max(0,...north.map(v=>v.h)),sh=Math.max(0,...south.map(v=>v.h)),ch=profile==='public'||profile==='courtyard'?4:3,cy=y+nh;
+  const namedCount=Math.min(8,Math.ceil((corridors.length-ci)/(wings.length-wi))),length=Math.max(nw,sw,Math.max(4,namedCount*3));
+  // Preserve all explicitly named corridors, without creating duplicate
+  // IDs or using a private room as a circulation link.
+  const segments=[],cuts=[0,length];let x=0;for(const v of north){x+=v.w;cuts.push(x);}x=0;for(const v of south){x+=v.w;cuts.push(x);}
+  const distinct=[...new Set(cuts)].sort((a,b)=>a-b);
+  // Pick cuts only at boundaries with no room front narrower than 2.
+  // When named corridor count exceeds natural cuts, extend the spine
+  // with extra segments rather than chopping a doorway in half.
+  const nseg=Math.max(1,namedCount),frontLength=Math.max(length,nseg*3);
+  let last=0;
+  for(let j=0;j<nseg;j++){const end=j===nseg-1?frontLength:Math.round(frontLength*(j+1)/nseg),v=ci<corridors.length&&j<namedCount?corridors[ci++]:null;const b=add(4+last,cy,end-last,ch,'corridor',v);segments.push(b);if(j)join(segments[j-1],b);last=end;}
+  function place(row,above){let x=4;for(const v of row){const b=add(x,above?cy-v.h:cy+ch,v.w,v.h,v.role,v),options=segments.map(c=>({c,span:Math.min(c.x+c.w,b.x+b.w)-Math.max(c.x,b.x)})).sort((a,b)=>b.span-a.span);if(options[0].span<2)throw Error('房门宽度不足');join(b,options[0].c);x+=v.w;}}
+  place(north,true);place(south,false);sections.push({cy,ch,first:segments[0]});maximumX=Math.max(maximumX,4+frontLength);y=cy+ch+sh+3;
+ }
+ if(ci!==corridors.length)throw Error('通道分配不足');
+ // Common public connector, with one exterior entrance. Every named
+ // room has access through corridors; the entrance is never a bedroom.
+ const spineTop=sections[0].cy,spineBottom=sections.at(-1).cy+sections.at(-1).ch,spine=add(0,spineTop,4,spineBottom-spineTop,'corridor');
+ for(const sec of sections)join(spine,sec.first);
+ const gate=add(-4,spineTop,4,Math.min(4,spine.h),'gate',entry);join(gate,spine);
+ doors.push({x:gate.x,y:gate.y+gate.h/2,v:true,len:gate.h,a:gate.key,b:null});
+ const minX=Math.min(...rooms.map(b=>b.x)),minY=Math.min(...rooms.map(b=>b.y)),maxX=Math.max(...rooms.map(b=>b.x+b.w)),maxY=Math.max(...rooms.map(b=>b.y+b.h));
+ // Fit integer logical coordinates once. Mirroring changes the facade
+ // orientation but not adjacency, privacy grouping or room identity.
+ const swidth=maxX-minX,sheight=maxY-minY,scale=Math.max(.1,Math.min((W-92)/swidth,(H-92)/sheight)),ox=(W-swidth*scale)/2,oy=(H-sheight*scale)/2,flip=family%2===1,flipY=family>=3;
+ const X=v=>ox+(flip?maxX-v:v-minX)*scale,Y=v=>oy+(flipY?maxY-v:v-minY)*scale;
+ for(const b of rooms){const x=X(flip?b.x+b.w:b.x),y=Y(flipY?b.y+b.h:b.y);b.x=x;b.y=y;b.w*=scale;b.h*=scale;if(b.node)byId.set(b.node.id,{x:x+b.w/2,y:y+b.h/2,w:b.w,h:b.h});}
+ for(const d of doors){d.x=X(d.x);d.y=Y(d.y);d.len*=scale;}
+ return {W,H,rooms,doors,byId,family,houseProfile:profile,semanticHouse:true,houseUnmatched:[],connected:true};
+}
+function buildLegacyHousePlan(m){
  const r=rng((m.seed||m.name)+'/house-plan-1'),nodes=m.nodes||[],rooms=[],doors=[],count=nodes.length;
  const W=Math.max(800,m.width||800,Math.min(4800,Math.ceil(Math.sqrt(count)*150/800)*800)),H=Math.max(600,m.height||600,Math.min(3600,Math.ceil(Math.sqrt(count)*125/600)*600));
  if(!count)return {W,H,rooms,doors,byId:new Map()};
@@ -857,7 +942,7 @@ const houseCache=new Map();
 function housePlan(m){
  const key=JSON.stringify([getWorldpack().id,m.seed,m.name,m.width,m.height,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.d,n.x,n.y])]);
  if(houseCache.has(key))return houseCache.get(key);
- const p=buildHousePlan(m);if(houseCache.size>=6)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
+ let p;try{p=buildHousePlan(m);}catch(e){p=buildLegacyHousePlan(m);p.houseFallback=String(e.message||e);}if(houseCache.size>=6)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
 }
 function displayPosition(m,n){const p=enginePlan(m),data=embedded&&!preview&&backendEnabled?backendResults.get(p)?.data:null;return effectivePlan(m,p,data).byId.get(n.id)||n;}
 
@@ -865,7 +950,7 @@ function houseDetails(b,k,seed){return worldRenderer().houseDetails(b,k,seed);}
 function houseWindows(b,p){let s='';if(b.role!=='room'||b.w<40||b.h<40)return s;
   const sides=[[b.x+b.w/2,b.y,false],[b.x+b.w/2,b.y+b.h,false],[b.x,b.y+b.h/2,true],[b.x+b.w,b.y+b.h/2,true]];
   for(const [x,y,v] of sides){
-   const blocked=p.rooms.some(o=>o!==b&&(v?(o.x===x||o.x+o.w===x)&&y>=o.y-5&&y<=o.y+o.h+5:(o.y===y||o.y+o.h===y)&&x>=o.x-5&&x<=o.x+o.w+5));
+   const blocked=p.rooms.some(o=>o!==b&&(v?(Math.abs(o.x-x)<.001||Math.abs(o.x+o.w-x)<.001)&&y>=o.y-5&&y<=o.y+o.h+5:(Math.abs(o.y-y)<.001||Math.abs(o.y+o.h-y)<.001)&&x>=o.x-5&&x<=o.x+o.w+5));
    if(blocked||p.doors.some(d=>Math.hypot(d.x-x,d.y-y)<26))continue;
    const len=Math.min(28,(v?b.h:b.w)*.36),d=v?'M'+x+' '+(y-len/2)+'v'+len:'M'+(x-len/2)+' '+y+'h'+len;
    s+=line(d,'#f1e7cc',5)+line(d,'#9c9478',1.1);
@@ -1042,7 +1127,7 @@ function worldDisplay(m,p,data){
  const plan={...p,nodes:p.nodes.map(n=>byId.get(n.id)),byId,geoHints:hints.size,climateUnmatched,geoUnmatched:relations.filter(r=>!directionOkay(byId.get(r.id),byId.get(r.anchor),r.direction)).length};worldDisplayCache.set(data,{base:p,climate,plan});return plan;
 }
 
-function baseDisplayPlan(m,p,data){if(data?.heightfield&&m.kind==='world')return worldDisplay(m,p,data);if(data&&m.kind==='city'&&data.cityVersion===1)return cityDisplay(m,p,regionalCity(m,data));if(data&&m.kind==='house'&&data.houseVersion===1)return houseDisplay(m,p,data);return p;}
+function baseDisplayPlan(m,p,data){if(data?.heightfield&&m.kind==='world')return worldDisplay(m,p,data);if(data&&m.kind==='city'&&data.cityVersion===1)return cityDisplay(m,p,regionalCity(m,data));if(data&&m.kind==='house'&&data.houseVersion===1&&!p.semanticHouse)return houseDisplay(m,p,data);return p;}
 function effectivePlan(m,p,data){return applyManualLayout(m,baseDisplayPlan(m,p,data));}
 function updateMapSelection(m,force=false){
  const changed=force||paintedSelection!==selected||paintedCurrent!==m.current;if(!changed)return;
@@ -1057,7 +1142,7 @@ function updateMapSelection(m,force=false){
 }
 function renderScene(m,p,overlay,data){
  if(!m.nodes.length)return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
- return m.kind==='house'?paintHouse(m,effectivePlan(m,p,data)):paintAtlas(m,p,overlay,data);
+ if(m.kind==='house'){const v=effectivePlan(m,p,data);$('pmRouteNote').textContent=v.semanticHouse?'建筑类型：'+houseProfileLabels[v.houseProfile]+' · 单层平面与通行关系为示意':p.houseFallback?'兼容布局 · 新规划未满足条件':'房间与通行结构为示意';return paintHouse(m,v);}return paintAtlas(m,p,overlay,data);
 }
 function render(){
  syncPosition();const m=active();if(!m)return;if(m.kind!=='world'||!m.nodes.length)$('pmRouteNote').textContent='地形、补充空间与通行结构为示意';syncWorldpackUI();$('pmAtmosphere').value=artAtmosphere;$('pmAtmosphere').disabled=m.kind!=='world'||preview;$('pmClimateMode').value=climateMode(m);$('pmClimateMode').disabled=m.kind!=='world'||preview;$('pmCoastMode').value=COAST_MODES.includes(m.coastMode)?m.coastMode:'auto';$('pmCoastMode').disabled=m.kind!=='world'||preview;$('pmGeoMode').value=m.geoMode==='off'?'off':'auto';$('pmGeoMode').disabled=m.kind!=='world'||preview; if(selected&&!m.nodes.some(n=>n.id===selected))selected=m.current||m.nodes[0]?.id||null;mode=m.kind;const plan=enginePlan(m);W=plan.W;H=plan.H;clamp();
@@ -1503,7 +1588,7 @@ function redrawCurrent(){
  if(busy||draft||!loaded||savePending||!active().nodes.length)return;
  if(!confirm('本地重新构筑当前地图，清除手动布局（可撤销），保留地点、道路、人物定位与行迹，不消耗 API。继续？'))return;
  const m=active(),before=layoutSnapshot(m);nextVariation(m,backendEnabled?backendResults.get(enginePlan(m))?.data:null,Number($('rankBudget').value));m.seed=uid()+':'+(m.kind==='house'?'h':m.kind==='city'?'c':'w')+(((m.kind==='house'?houseFamily(m):atlasFamily(m))+1+Math.floor(rng(uid())()*5))%6);delete m.scene;m.manualLayout=cleanManualLayout(null,m.nodes);recordLayout(m,before);save();switchMap(mapId);
- aiNote('已本地重绘'+(' · '+(m.kind==='house'?houseFamilies[houseFamily(m)]:atlasFamilies[m.kind][atlasFamily(m)]))+'，地点与行迹保留；补充空间为示意。');
+ aiNote('已本地重绘'+(' · '+(m.kind==='house'?houseProfileLabels[houseProfile(m)]:atlasFamilies[m.kind][atlasFamily(m)]))+'，地点与行迹保留；补充空间为示意。');
 }
 $('quickRedraw').onclick=redrawCurrent;
 $('quickGenerate').onclick=()=>quickRun(false);

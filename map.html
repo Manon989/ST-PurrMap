@@ -352,7 +352,7 @@ function makeAtlas(m){
  return {W,H,cols,rows,slots,nodes,byId,edges,family,phase};
 }
 const atlasCache=new Map();
-function atlasPlan(m){const k=JSON.stringify([getWorldpack().id,m.kind,m.seed,m.name,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y])]);if(atlasCache.has(k))return atlasCache.get(k);const p=makeAtlas(m);if(atlasCache.size>=6)atlasCache.delete(atlasCache.keys().next().value);atlasCache.set(k,p);return p;}
+function atlasPlan(m){const k=JSON.stringify([getWorldpack().id,m.kind,m.seed,m.name,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y,n.d])]);if(atlasCache.has(k))return atlasCache.get(k);const p=makeAtlas(m);if(atlasCache.size>=6)atlasCache.delete(atlasCache.keys().next().value);atlasCache.set(k,p);return p;}
 function atlasCurve(a,b,bend=0){const dx=b.x-a.x,dy=b.y-a.y;return 'M'+a.x+' '+a.y+' Q'+((a.x+b.x)/2-dy*bend)+' '+((a.y+b.y)/2+dx*bend)+' '+b.x+' '+b.y;}
 function atlasPolygon(pts,fill,stroke,sw=1){return '<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';}
 function atlasBlob(cx,cy,rx,ry,r,n=16){const phase=r()*6.283;return Array.from({length:n},(_,i)=>{const a=phase+i*6.283/n,k=.78+r()*.27;return [Math.round(cx+Math.cos(a)*rx*k),Math.round(cy+Math.sin(a)*ry*k)]});}
@@ -502,6 +502,7 @@ function backendInk(m,p){
   });
  }
  if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.heightfield?'山水百景已启用 · 地形语义布局 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
+ if(box&&item?.status==='ready'&&m.kind==='world'&&item.data.heightfield){const plan=worldDisplay(m,p,item.data),unmatched=plan.nodes.filter(n=>!n.terrainMatched).length,pins=Object.keys(m.manualLayout?.pins||{}).length;if(unmatched)box.textContent+=' · '+unmatched+' 处地形条件未完全匹配';if(pins)box.textContent+=' · '+pins+' 处手动定位优先';}
  if(box&&item?.status==='ready'&&item.data.selection){const v=item.data.selection;box.textContent+=' · 候选 '+v.attempts+' · 构图评分 '+v.quality+'/100'+(v.novelty===null?'':' · 差异指数 '+v.novelty+'/100');}
  if(box&&item?.status==='ready'){const source={memory:'内存命中',disk:'磁盘命中',shared:'共享任务',generated:'新计算'}[item.cacheSource];if(source)box.textContent+=' · '+source;}
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';
@@ -701,7 +702,7 @@ function worldDisplay(m,p,data){
  const candidates=[];
  for(let j=3;j<rows-3;j+=2)for(let i=3;i<cols-3;i+=2){
   const x=i/(cols-1)*W,y=j/(rows-1)*H;if(x<42||x>W-42||y<42||y>H-42)continue;
-  const h=at(i,j),slope=Math.hypot(at(i+1,j)-at(i-1,j),at(i,j+1)-at(i,j-1)),water=inLake(x,y),distance=shore.length?Math.min(...shore.map(a=>Math.hypot(x-a[0],y-a[1]))):Infinity;
+  const h=at(i,j),slope=Math.hypot(at(i+1,j)-at(i-1,j),at(i,j+1)-at(i,j-1)),water=inLake(x,y);let distance2=Infinity;for(const a of shore){const d=(x-a[0])**2+(y-a[1])**2;if(d<distance2)distance2=d;}const distance=Math.sqrt(distance2);
   candidates.push({x,y,h,slope,water,distance});
  }
  const roleRank={port:0,water:1,mountain:2,settlement:3,hilltown:4,neutral:5},used=[],byId=new Map(),spacing=Math.max(24,Math.min(54,Math.sqrt(W*H/Math.max(1,p.nodes.length))*.47));

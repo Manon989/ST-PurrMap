@@ -438,6 +438,38 @@ function landscapeRegions(m,p,data){
  return '<g class="pm-landscape-regions">'+out.join('')+'</g>';
 }
 
+
+function transportVignettes(m,p,data,routes){
+ if(!data?.heightfield||!routes)return '';
+ const {W,H}=p,{cols,rows,values,scale}=data.heightfield,q=getQuality(),span=Math.min(W/800,H/600),max=q==='light'?4:q==='fine'?12:8,seed=m.seed||m.name;
+ const segments=[];for(const river of data.rivers||[])for(let i=2;i<river.points.length;i+=2)segments.push({a:[river.points[i-2]*W/1000,river.points[i-1]*H/1000],b:[river.points[i]*W/1000,river.points[i+1]*H/1000],width:river.width});
+ const lakes=(data.lakes||[]).map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
+ const inLake=(x,y)=>lakes.some(a=>{let b=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])b=!b;}return b;});
+ const at=(x,y)=>values[Math.max(0,Math.min(rows-1,Math.round(y/H*(rows-1))))*cols+Math.max(0,Math.min(cols-1,Math.round(x/W*(cols-1))))]/scale;
+ const cross=(a,b,c,d)=>{const ux=b[0]-a[0],uy=b[1]-a[1],vx=d[0]-c[0],vy=d[1]-c[1],den=ux*vy-uy*vx;if(Math.abs(den)<1e-8)return null;const x=c[0]-a[0],y=c[1]-a[1],t=(x*vy-y*vx)/den,u=(x*uy-y*ux)/den;return t>=0&&t<=1&&u>=0&&u<=1?[a[0]+t*ux,a[1]+t*uy]:null;};
+ const pointSeg=(x,y,a,b)=>{const u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*u+(y-a[1])*v)/(u*u+v*v||1)));return Math.hypot(x-a[0]-t*u,y-a[1]-t*v);};
+ const used=[],out=[],fmt=v=>Math.round(v*10)/10;
+ const clear=(x,y)=>x>30*span&&y>34*span&&x<W-30*span&&y<H-22*span&&!inLake(x,y)&&!p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<44*span)&&!used.some(n=>Math.hypot(n[0]-x,n[1]-y)<65*span);
+ function add(kind,x,y,angle=0){used.push([x,y]);const size=kind==='bridge'?.53:.46;out.push('<g class="pm-transport-'+kind+'" transform="translate('+fmt(x)+' '+fmt(y)+') rotate('+fmt(angle)+') scale('+fmt(size*span*100)/100+')">'+miniature(kind,seed+'/'+kind+'/'+fmt(x)+'/'+fmt(y))+'</g>');}
+ // Only recorded connections, not the optional inferred routes, are eligible.
+ const lines=routes.recorded.filter(v=>v.route?.points?.length>1).slice(0,32);
+ for(const {route} of lines){if(used.length>=max)break;const pts=route.points;
+  for(let i=1;i<pts.length&&used.length<max;i++)for(const seg of segments){const z=cross(pts[i-1],pts[i],seg.a,seg.b);if(!z||!clear(...z))continue;
+   const angle=Math.atan2(pts[i][1]-pts[i-1][1],pts[i][0]-pts[i-1][0])*180/Math.PI;
+   add('bridge',...z,angle);if(used.length>=max)break;
+  }
+ }
+ for(const {route} of lines){if(used.length>=max)break;const pts=route.points,lens=[0];for(let i=1;i<pts.length;i++)lens.push(lens.at(-1)+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  if(lens.at(-1)<150*span)continue;
+  for(const frac of [.48,.68,.31]){const d=lens.at(-1)*frac,i=lens.findIndex(v=>v>=d);if(i<1)continue;const a=pts[i-1],b=pts[i],t=(d-lens[i-1])/(lens[i]-lens[i-1]||1),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
+   const h=at(x,y),slope=Math.hypot(at(x+10*span,y)-at(x-10*span,y),at(x,y+10*span)-at(x,y-10*span));
+   if(!clear(x,y)||h>.22||slope>.09||segments.some(s=>pointSeg(x,y,s.a,s.b)<18*span))continue;
+   add('post',x,y);break;
+  }
+ }
+ return out.join('');
+}
+
 function paintTerrain(m,p,data){
  const {W,H}=p,seed=m.seed||m.name,r=rng(seed+'/terrain-v2-art');
  const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
@@ -475,7 +507,7 @@ function paintTerrain(m,p,data){
 }
 
 
-return Object.freeze({artTone,paintedMountain,paintedTree,paintedRoof,mapSymbol,roomStyle,houseDetails,paintCityBase,paintWorldBase,paintNaturalCity,paintTerrain});
+return Object.freeze({artTone,paintedMountain,paintedTree,paintedRoof,mapSymbol,roomStyle,houseDetails,paintCityBase,paintWorldBase,paintNaturalCity,paintTerrain,transportVignettes});
 }});
 root.PurrMapBundledPacks=Object.freeze({...root.PurrMapBundledPacks,danqing:pack});
 })(globalThis);

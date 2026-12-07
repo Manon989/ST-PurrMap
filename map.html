@@ -743,7 +743,7 @@ async function clearEngineCache(){
 
 function backendInk(m,p){
  const box=$('engineStatus'),retry=$('engineRetry');
- if(m.kind==='house'&&p.semanticHouse){if(box)box.textContent='通用建筑规划 · '+houseProfileLabels[p.houseProfile]+' · 本地绘制 · 零模型请求';if(retry)retry.hidden=true;return '';}
+ if(m.kind==='house'&&p.semanticHouse){if(box)box.textContent='通用建筑规划 · '+houseProfileLabels[p.houseProfile]+' · '+(houseShapeLabels[p.houseShape]||'平面')+' · 零模型请求';if(retry)retry.hidden=true;return '';}
  if(!['world','city','house'].includes(m.kind)||!embedded||preview){if(box)box.textContent='本地前端绘制 · 零模型请求';if(retry)retry.hidden=true;return '';}
  if(!backendEnabled){if(box)box.textContent='后端精绘已关闭';if(retry)retry.hidden=true;return '';}
  let item=backendResults.get(p);
@@ -806,7 +806,88 @@ function houseProfile(m){
  if(specs.filter(x=>x.access==='service').length>specs.length*.55)return 'service';
  return 'home';
 }
+const houseShapeLabels={compact:'紧凑直廊',wings:'多翼连廊',corner:'L形转角',openCourt:'U形半围合',ring:'回字围合'};
+function houseShape(m,profile,family){
+ const count=m.nodes.length;
+ // Large plans use the established multi-wing allocator so individual
+ // rooms do not shrink into long, unusable slivers.
+ if(count>36)return 'spine';
+ if(profile==='courtyard')return /四合院|回字|围合|圍合/.test(m.name||'')||family%2===0?'ring':'openCourt';
+ if(count<3)return 'spine';
+ if(profile==='lodging')return family===1||family===4?'corner':'spine';
+ if(profile==='public')return family%3===0?'openCourt':family%3===1?'corner':'spine';
+ if(profile==='service')return family===2||family===5?'openCourt':family%2===0?'corner':'spine';
+ return family%3===0?'corner':'spine';
+}
 function buildHousePlan(m){
+ const family=houseFamily(m),profile=houseProfile(m),shape=houseShape(m,profile,family);
+ return shape==='spine'?buildSpineHousePlan(m):buildPerimeterHousePlan(m,profile,family,shape);
+}
+function buildPerimeterHousePlan(m,profile,family,shape){
+ const nodes=m.nodes,count=nodes.length,r=rng((m.seed||m.name)+'/perimeter-v1');
+ const W=Math.max(800,m.width||800,Math.min(4800,Math.ceil(Math.sqrt(count)*205/800)*800)),H=Math.max(600,m.height||600,Math.min(3600,Math.ceil(Math.sqrt(count)*155/600)*600));
+ const specs=nodes.map(n=>({n,...houseRoomSpec(n),tie:r()})),entry=specs.find(v=>v.role==='gate'),named=specs.filter(v=>v.role==='corridor');
+ const central=shape==='corner'?null:specs.find(v=>v.role==='court')||(profile==='courtyard'?{n:null,role:'court',purpose:'garden',access:'public'}:null);
+ const rank={public:0,service:1,neutral:2,quiet:3,private:4};
+ const roomspec=specs.filter(v=>v!==entry&&v!==central&&v.role!=='corridor').sort((a,b)=>rank[a.access]-rank[b.access]||Number(b.purpose==='hall')-Number(a.purpose==='hall')||a.tie-b.tie);
+ const sides=shape==='corner'?['N','W']:shape==='openCourt'?['N','W','E']:['N','W','E','S'];
+ const lists=Object.fromEntries(sides.map(k=>[k,[]])),size=v=>{
+  if(v.role==='court')return [10,9];if(v.role==='gate')return [4,5];
+  if(v.purpose==='hall')return [profile==='public'?12:10,8];if(v.purpose==='dining')return [8,7];
+  if(v.purpose==='bath'||v.purpose==='store')return [4,5];
+  if(v.purpose==='bed')return [profile==='lodging'?6:7,7];
+  if(v.purpose==='workshop')return [8,7];return [6,6];
+ };
+ // Place contiguous groups along successive public-to-private wings.
+ // Equal-sized hotel rooms remain regular; seed variation adjusts other
+ // frontage dimensions without changing the role of any known place.
+ for(const [i,v] of roomspec.entries()){
+  const [w,h]=size(v),side=sides[Math.min(sides.length-1,Math.floor(i*sides.length/Math.max(1,roomspec.length)))];
+  lists[side].push({...v,w:w+(profile==='lodging'&&v.purpose==='bed'?0:Math.floor(r()*2)),h});
+ }
+ const front=k=>(lists[k]||[]).reduce((n,v)=>n+v.w,0),c=4;
+ // Corridors are subdivided along their axis. Each segment is at least
+ // four logical units so a four-unit room frontage can always meet one.
+ const pieces=Object.fromEntries(sides.map(k=>[k,1]));
+ for(let i=sides.length;i<named.length;i++)pieces[sides[i%sides.length]]++;
+ const iw=Math.max(10,front('N'),front('S'),pieces.N*4,(pieces.S||0)*4),ih=Math.max(10,front('W'),front('E'),pieces.W*4,(pieces.E||0)*4);
+ const rooms=[],doors=[],byId=new Map(),segments={};let ni=0;
+ const add=(x,y,w,h,role,v=null)=>{const b={key:'s'+rooms.length,x,y,w,h,role};if(v?.n)b.node=v.n;rooms.push(b);return b;};
+ const join=(a,b)=>{
+  let d=null;if(a.x+a.w===b.x||b.x+b.w===a.x){const lo=Math.max(a.y,b.y),hi=Math.min(a.y+a.h,b.y+b.h);if(hi-lo>=2)d={x:a.x+a.w===b.x?b.x:a.x,y:(lo+hi)/2,v:true,len:hi-lo};}
+  if(!d&&(a.y+a.h===b.y||b.y+b.h===a.y)){const lo=Math.max(a.x,b.x),hi=Math.min(a.x+a.w,b.x+b.w);if(hi-lo>=2)d={x:(lo+hi)/2,y:a.y+a.h===b.y?b.y:a.y,v:false,len:hi-lo};}
+  if(!d)throw Error('转角通道未相邻');doors.push({...d,a:a.key,b:b.key});
+ };
+ const strips={N:[-c,-c,iw+c+(sides.includes('E')?c:0),c],W:[-c,0,c,ih],E:[iw,0,c,ih],S:[-c,ih,iw+2*c,c]};
+ for(const side of sides){
+  const [x,y,w,h]=strips[side],vertical=side==='W'||side==='E',len=vertical?h:w,n=pieces[side],arr=[];let last=0;
+  for(let j=0;j<n;j++){const next=j===n-1?len:Math.round(len*(j+1)/n),b=vertical?add(x,y+last,w,next-last,'corridor',named[ni++]):add(x+last,y,next-last,h,'corridor',named[ni++]);arr.push(b);if(j)join(arr[j-1],b);last=next;}
+  segments[side]=arr;
+ }
+ const first=k=>segments[k][0],last=k=>segments[k].at(-1);
+ join(first('N'),first('W'));if(segments.E)join(last('N'),first('E'));
+ if(segments.S){join(last('W'),first('S'));join(last('E'),last('S'));}
+ // A real enclosed court is connected on multiple sides. For U plans
+ // the missing fourth wing is open; no fabricated room occupies it.
+ if(central){const b=add(0,0,iw,ih,'court',central);for(const side of sides){const arr=segments[side],v=arr.reduce((a,b)=>Math.max(0,Math.min(b.x+b.w,iw)-Math.max(b.x,0))+Math.max(0,Math.min(b.y+b.h,ih)-Math.max(b.y,0))>Math.max(0,Math.min(a.x+a.w,iw)-Math.max(a.x,0))+Math.max(0,Math.min(a.y+a.h,ih)-Math.max(a.y,0))?b:a);join(b,v);}}
+ for(const side of sides){
+  let offset=0;
+  for(const v of lists[side]){
+   const b=side==='N'?add(offset,-c-v.h,v.w,v.h,v.role,v):side==='S'?add(offset,ih+c,v.w,v.h,v.role,v):side==='W'?add(-c-v.h,offset,v.h,v.w,v.role,v):add(iw+c,offset,v.h,v.w,v.role,v);
+   const vertical=side==='W'||side==='E',overlap=a=>vertical?Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y):Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+   const target=[...segments[side]].sort((a,b)=>overlap(b)-overlap(a))[0];join(b,target);offset+=v.w;
+  }
+ }
+ const gate=add(-c-4,-c,4,c,'gate',entry);join(gate,first('N'));doors.push({x:gate.x,y:gate.y+c/2,v:true,len:c,a:gate.key,b:null});
+ const minX=Math.min(...rooms.map(b=>b.x)),minY=Math.min(...rooms.map(b=>b.y)),maxX=Math.max(...rooms.map(b=>b.x+b.w)),maxY=Math.max(...rooms.map(b=>b.y+b.h));
+ const scale=Math.min((W-92)/(maxX-minX),(H-92)/(maxY-minY)),ox=(W-(maxX-minX)*scale)/2,oy=(H-(maxY-minY)*scale)/2,fx=family%2===1,fy=family>=3;
+ const X=v=>ox+(fx?maxX-v:v-minX)*scale,Y=v=>oy+(fy?maxY-v:v-minY)*scale;
+ for(const b of rooms){b.x=X(fx?b.x+b.w:b.x);b.y=Y(fy?b.y+b.h:b.y);b.w*=scale;b.h*=scale;if(b.node)byId.set(b.node.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h});}
+ for(const d of doors){d.x=X(d.x);d.y=Y(d.y);d.len*=scale;}
+ if(byId.size!==nodes.length)throw Error('建筑地点未全部分配');
+ return {W,H,rooms,doors,byId,family,houseProfile:profile,houseShape:shape,semanticHouse:true,houseUnmatched:[],connected:true};
+}
+function buildSpineHousePlan(m){
  const nodes=m.nodes||[],count=nodes.length,family=houseFamily(m),profile=houseProfile(m);
  const W=Math.max(800,m.width||800,Math.min(4800,Math.ceil(Math.sqrt(count)*205/800)*800)),H=Math.max(600,m.height||600,Math.min(3600,Math.ceil(Math.sqrt(count)*155/600)*600));
  if(!count)return {W,H,rooms:[],doors:[],byId:new Map(),family,houseProfile:profile,semanticHouse:true,connected:true};
@@ -873,7 +954,7 @@ function buildHousePlan(m){
  const X=v=>ox+(flip?maxX-v:v-minX)*scale,Y=v=>oy+(flipY?maxY-v:v-minY)*scale;
  for(const b of rooms){const x=X(flip?b.x+b.w:b.x),y=Y(flipY?b.y+b.h:b.y);b.x=x;b.y=y;b.w*=scale;b.h*=scale;if(b.node)byId.set(b.node.id,{x:x+b.w/2,y:y+b.h/2,w:b.w,h:b.h});}
  for(const d of doors){d.x=X(d.x);d.y=Y(d.y);d.len*=scale;}
- return {W,H,rooms,doors,byId,family,houseProfile:profile,semanticHouse:true,houseUnmatched:[],connected:true};
+ return {W,H,rooms,doors,byId,family,houseProfile:profile,houseShape:wingCount===1?'compact':'wings',semanticHouse:true,houseUnmatched:[],connected:true};
 }
 function buildLegacyHousePlan(m){
  const r=rng((m.seed||m.name)+'/house-plan-1'),nodes=m.nodes||[],rooms=[],doors=[],count=nodes.length;
@@ -1142,7 +1223,7 @@ function updateMapSelection(m,force=false){
 }
 function renderScene(m,p,overlay,data){
  if(!m.nodes.length)return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
- if(m.kind==='house'){const v=effectivePlan(m,p,data);$('pmRouteNote').textContent=v.semanticHouse?'建筑类型：'+houseProfileLabels[v.houseProfile]+' · 单层平面与通行关系为示意':p.houseFallback?'兼容布局 · 新规划未满足条件':'房间与通行结构为示意';return paintHouse(m,v);}return paintAtlas(m,p,overlay,data);
+ if(m.kind==='house'){const v=effectivePlan(m,p,data);$('pmRouteNote').textContent=v.semanticHouse?'建筑类型：'+houseProfileLabels[v.houseProfile]+' · '+(houseShapeLabels[v.houseShape]||'平面')+' · 单层空间为示意':p.houseFallback?'兼容布局 · 新规划未满足条件':'房间与通行结构为示意';return paintHouse(m,v);}return paintAtlas(m,p,overlay,data);
 }
 function render(){
  syncPosition();const m=active();if(!m)return;if(m.kind!=='world'||!m.nodes.length)$('pmRouteNote').textContent='地形、补充空间与通行结构为示意';syncWorldpackUI();$('pmAtmosphere').value=artAtmosphere;$('pmAtmosphere').disabled=m.kind!=='world'||preview;$('pmClimateMode').value=climateMode(m);$('pmClimateMode').disabled=m.kind!=='world'||preview;$('pmCoastMode').value=COAST_MODES.includes(m.coastMode)?m.coastMode:'auto';$('pmCoastMode').disabled=m.kind!=='world'||preview;$('pmGeoMode').value=m.geoMode==='off'?'off':'auto';$('pmGeoMode').disabled=m.kind!=='world'||preview; if(selected&&!m.nodes.some(n=>n.id===selected))selected=m.current||m.nodes[0]?.id||null;mode=m.kind;const plan=enginePlan(m);W=plan.W;H=plan.H;clamp();

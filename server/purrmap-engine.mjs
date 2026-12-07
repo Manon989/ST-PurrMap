@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
-function relief(seed,family,wet=false){
+function relief(seed,family,wet=false,coast='inland'){
  const N=81,M=61,field=new Float32Array(N*M),at=(x,y)=>field[y*N+x];
  let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
  const rand=()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296};
@@ -20,6 +20,22 @@ function relief(seed,family,wet=false){
   let v=0;for(const [cx,cy,rx,ry,k] of peaks)v+=k*Math.exp(-2.3*(((x-cx)/rx)**2+((y-cy)/ry)**2));
   let noise=0;for(let z=0;z<waves.length;z++){const [fx,fy,p]=waves[z];noise+=Math.sin(x*fx+y*fy+p)*(.08/(1+z*.35));}
   const fade=Math.min(1,x*12,y*12,(1-x)*12,(1-y)*12);field[j*N+i]=Math.max(0,(v+noise+.07)*fade);
+ }
+ // Optional coastline, generated before drainage. The inland branch is unchanged.
+ const marine=new Uint8Array(N*M),coastal=coast!=='inland';
+ if(coastal){
+  const islands=coast==='islands',south=coast==='south',west=coast==='west',north=coast==='north';
+  const edge=(x,y)=>south?y:west?1-x:north?1-y:x;
+  const along=(x,y)=>south||north?x:y;
+  const extra=Array.from({length:5},(_,i)=>[.15+i*.175,.18+rand()*.64,.065+rand()*.065,.07+rand()*.065]);
+  for(let j=0;j<M;j++)for(let i=0;i<N;i++){
+   const x=i/(N-1),y=j/(M-1),u=edge(x,y),v=along(x,y);
+   const boundary=.74+.085*Math.sin(v*8+phase)+.045*Math.sin(v*19+phase*2)+.025*Math.sin(v*39-phase);
+   let land=boundary-u;
+   if(islands){land=-1;for(const [cx,cy,rx,ry] of extra)land=Math.max(land,1-((x-cx)/rx)**2-((y-cy)/ry)**2+.16*Math.sin(x*45+y*21+phase));land=Math.max(land,1-((x-.38)/.27)**2-((y-.48)/.35)**2+.14*Math.sin(x*32-y*22+phase));}
+   else {for(let k=0;k<3;k++){const z=.86+k*.035,cy=.20+k*.28;land=Math.max(land,.04*(1-((u-z)/.027)**2-((v-cy)/.055)**2+.17*Math.sin(v*58+phase)));}}
+   const id=j*N+i;if(land<=0){marine[id]=1;field[id]=0;}else field[id]*=Math.min(1,land*(islands?4:15));
+  }
  }
  const coord=(x,y)=>[Math.round(x*1000/(N-1)),Math.round(y*1000/(M-1))],contours=[],hatches=[];
  // Marching squares: use cell-centre sign to resolve saddle ambiguities.
@@ -54,7 +70,7 @@ function relief(seed,family,wet=false){
  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].v<heap[c].v)c++;if(heap[c].v>=last.v)break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;};
  const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
  const neighbors=(id,fn)=>{const x=id%N,y=(id/N)|0;for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy;if(xx>=0&&xx<N&&yy>=0&&yy<M)fn(yy*N+xx);}};
- for(let y=0;y<M;y++)for(let x=0;x<N;x++)if(!x||!y||x===N-1||y===M-1){const id=y*N+x;seen[id]=1;filled[id]=field[id];push(id,filled[id]);}
+ for(let y=0;y<M;y++)for(let x=0;x<N;x++)if(!x||!y||x===N-1||y===M-1||marine[y*N+x]){const id=y*N+x;seen[id]=1;filled[id]=field[id];push(id,filled[id]);}
  while(heap.length){const {id}=pop();order.push(id);neighbors(id,k=>{if(seen[k])return;seen[k]=1;parent[k]=id;filled[k]=Math.max(field[k],filled[id]);push(k,filled[k]);});}
  const accum=new Float32Array(size),rank=new Int32Array(size);
  for(let i=0;i<size;i++){rank[order[i]]=i;const x=i%N,y=(i/N)|0;accum[i]=.7+.3*(1+Math.sin(x*.11+y*.07+phase))+.25*Math.min(1,field[i]);}
@@ -64,8 +80,8 @@ function relief(seed,family,wet=false){
  const lakes=[],lakeMask=new Uint8Array(size),visited=new Uint8Array(size),groups=[];
  if(wet){
   for(let id=0;id<size;id++){
-   if(visited[id]||filled[id]-field[id]<.035)continue;const q=[id];visited[id]=1;
-   for(let i=0;i<q.length;i++){const k=q[i],x=k%N,y=(k/N)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let xx=x+dx,yy=y+dy,j=yy*N+xx;if(xx<0||xx>=N||yy<0||yy>=M||visited[j]||filled[j]-field[j]<.035)continue;visited[j]=1;q.push(j);}}
+   if(visited[id]||marine[id]||filled[id]-field[id]<.035)continue;const q=[id];visited[id]=1;
+   for(let i=0;i<q.length;i++){const k=q[i],x=k%N,y=(k/N)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let xx=x+dx,yy=y+dy,j=yy*N+xx;if(xx<0||xx>=N||yy<0||yy>=M||visited[j]||marine[j]||filled[j]-field[j]<.035)continue;visited[j]=1;q.push(j);}}
    if(q.length>=4&&q.length<=350)groups.push(q);
   }
   groups.sort((a,b)=>b.length-a.length);
@@ -86,7 +102,7 @@ function relief(seed,family,wet=false){
  // Split stream network at confluences; width follows upstream catchment.
  const rivers=[],stream=new Uint8Array(size),incoming=new Uint8Array(size),threshold=58;
  if(wet){
-  for(let id=0;id<size;id++)if(parent[id]>=0&&accum[id]>=threshold)stream[id]=1;
+  for(let id=0;id<size;id++)if(!marine[id]&&parent[id]>=0&&accum[id]>=threshold)stream[id]=1;
   for(let id=0;id<size;id++)if(stream[id]&&stream[parent[id]])incoming[parent[id]]++;
   for(const id of [...order].reverse()){
    if(!stream[id]||incoming[id]===1)continue;let k=id,pts=[...cell(k)],max=accum[k];
@@ -101,9 +117,9 @@ function relief(seed,family,wet=false){
   const id=y*N+x,v=field[id],slope=Math.hypot(at(x+1,y)-at(x-1,y),at(x,y+1)-at(x,y-1)),[cx,cy]=cell(id);
   if(v>.28&&slope<.22&&rand()<Math.min(.8,v*.68)&&separated(mountains,cx,cy,48))mountains.push([cx,cy,Math.min(100,Math.round(38+v*62))]);
   const moisture=.28+.23*Math.sin(x*.09+y*.15+phase)+Math.min(.35,Math.log1p(accum[id])*.065);
-  if(!lakeMask[id]&&!stream[id]&&v>.065&&v<.44&&slope<.11&&moisture>.35&&rand()<moisture*.55&&separated(forest,cx,cy,34))forest.push([cx,cy,Math.round(35+moisture*45)]);
+  if(!marine[id]&&!lakeMask[id]&&!stream[id]&&v>.065&&v<.44&&slope<.11&&moisture>.35&&rand()<moisture*.55&&separated(forest,cx,cy,34))forest.push([cx,cy,Math.round(35+moisture*45)]);
  }
- return {version:1,terrainVersion:2,heightfield:{cols:N,rows:M,scale:1000,values:Array.from(field,v=>Math.round(Math.max(0,Math.min(4.095,v))*1000))},contours,hatches:hatches.slice(0,320),rivers:rivers.slice(0,100),lakes:lakes.slice(0,16),forest:forest.slice(0,160),mountains:mountains.slice(0,110)};
+ return {version:1,terrainVersion:2,...(coastal?{coast:{version:1,mode:coast,cols:N,rows:M,mask:Array.from({length:M},(_,j)=>Array.from(marine.slice(j*N,(j+1)*N)).join(''))}}:{}),heightfield:{cols:N,rows:M,scale:1000,values:Array.from(field,v=>Math.round(Math.max(0,Math.min(4.095,v))*1000))},contours,hatches:hatches.slice(0,320),rivers:rivers.slice(0,100),lakes:lakes.slice(0,16),forest:forest.slice(0,160),mountains:mountains.slice(0,110)};
 }
 
 
@@ -269,13 +285,13 @@ function rankGeometry(kind,data){
  return {quality:Math.round(quality),fingerprint:encode(hist)+encode(detail)};
 }
 function fingerprintDistance(a,b){let d=0;for(let i=0;i<32;i++)d+=Math.abs(parseInt(a[i],16)-parseInt(b[i],16));return d/480;}
-function selectGeometry(kind,seed,family,count,wet,history=[],budget=3){
+function selectGeometry(kind,seed,family,count,wet,history=[],budget=3,coast='inland'){
  // Bounded deterministic selection. Large houses already involve costly collision search.
  const limit=kind==='house'?(count>80?1:count>30?2:3):3,attempts=Math.max(1,Math.min(limit,budget));
  let best=null;const previous=history.slice(-6);
  for(let i=0;i<attempts;i++){
   const candidateSeed=i===0?seed:seed+'/candidate-'+i;
-  const data=kind==='house'?dwelling(candidateSeed,family,count):kind==='city'?cityscape(candidateSeed,family,count):relief(candidateSeed,family,wet);
+  const data=kind==='house'?dwelling(candidateSeed,family,count):kind==='city'?cityscape(candidateSeed,family,count):relief(candidateSeed,family,wet,coast);
   const rank=rankGeometry(kind,data),novelty=previous.length?Math.min(...previous.map(x=>fingerprintDistance(rank.fingerprint,x))):null;
   const score=novelty===null?rank.quality:rank.quality*.58+Math.min(1,novelty/.35)*42-(novelty<.075?30:0);
   if(!best||score>best.score)best={data,rank,novelty,score,candidateSeed,index:i};
@@ -284,7 +300,7 @@ function selectGeometry(kind,seed,family,count,wet,history=[],budget=3){
 }
 
 
-const CACHE_SCHEMA=1,CACHE_REV='geometry-v0.6.0-heightfield1',MEM_LIMIT=8,DISK_LIMIT=32,BYTE_LIMIT=1500000,ENTRY_LIMIT=150000;
+const CACHE_SCHEMA=1,CACHE_REV='geometry-v0.9.0-coast1',MEM_LIMIT=8,DISK_LIMIT=32,BYTE_LIMIT=1500000,ENTRY_LIMIT=150000;
 function makeCacheStore(fs,filename){
  const memory=new Map(),disk=new Map();let diskReady=false,error=false,bytes=0;
  const touch=(map,k,v,limit)=>{map.delete(k);map.set(k,v);while(map.size>limit)map.delete(map.keys().next().value);};
@@ -324,11 +340,11 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const cache=isMainThread?makeCacheStore(fs,join(homedir(),'.cache','purrmap-engine',digest(process.cwd()).slice(0,24)+'.json')):null;
 let job=null,pending=null,stopped=false,clearing=false;
 const metrics={memoryHits:0,diskHits:0,generated:0,failures:0,shared:0,lastMs:null};
-if(!isMainThread){const {kind,seed,family,count,wet,history,budget}=workerData;parentPort.postMessage(selectGeometry(kind,seed,family,count,wet,history,budget));}
+if(!isMainThread){const {kind,seed,family,count,wet,history,budget,coast}=workerData;parentPort.postMessage(selectGeometry(kind,seed,family,count,wet,history,budget,coast));}
 export async function init(router){
  stopped=false;await cache.load();
  const sameOrigin=req=>req.get('sec-fetch-site')!=='cross-site';
- const status=()=>({version:'0.8.0',protocol:1,features:['relief','terrain-v2','heightfield-v1','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1','persistent-cache-v1','single-flight'],active:!!pending||clearing,...cache.stats(),...metrics});
+ const status=()=>({version:'0.9.0',protocol:1,features:['relief','terrain-v2','heightfield-v1','coast-v1','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1','persistent-cache-v1','single-flight'],active:!!pending||clearing,...cache.stats(),...metrics});
  router.get('/status',(req,res)=>{if(!sameOrigin(req))return res.status(403).json({error:'same-origin only'});res.set('Cache-Control','no-store');return res.json(status());});
  router.post('/cache/clear',async(req,res)=>{
   // Custom header and same-origin checks complement SillyTavern's own CSRF middleware.
@@ -348,7 +364,8 @@ export async function init(router){
   if(rawHistory!==undefined&&(typeof rawHistory!=='string'||!/^[a-f0-9]{32}(,[a-f0-9]{32}){0,5}$/.test(rawHistory)))return res.status(400).json({error:'invalid fingerprints'});
   if(rawBudget!==undefined&&(typeof rawBudget!=='string'||!/^[1-3]$/.test(rawBudget)))return res.status(400).json({error:'invalid candidate budget'});
   const history=rawHistory?rawHistory.split(','):[],budget=rawBudget?Number(rawBudget):1;
-  const wet=req.query.wet==='1',k=digest(JSON.stringify([CACHE_REV,kind,seed,family,kind==='world'?Number(wet):count,budget,history]));
+  const coast=req.query.coast??'inland';if(typeof coast!=='string'||!['inland','east','west','north','south','islands'].includes(coast))return res.status(400).json({error:'invalid coast mode'});
+  const wet=req.query.wet==='1',k=digest(JSON.stringify([CACHE_REV,kind,seed,family,kind==='world'?Number(wet):count,budget,history,kind==='world'?coast:'inland']));
   res.set('Cache-Control','no-store');
   if(stopped||clearing)return res.status(503).json({error:'engine busy'});
   const hit=cache.get(k);
@@ -362,7 +379,7 @@ export async function init(router){
   task.promise=(async()=>{
    let worker;
    try{
-    worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count,history,budget},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});job=worker;
+    worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count,history,budget,coast:kind==='world'?coast:'inland'},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});job=worker;
     const result=await new Promise((resolve,reject)=>{
      const timer=setTimeout(()=>reject(new Error('terrain timeout')),7000);
      worker.once('message',v=>{clearTimeout(timer);resolve(v);});

@@ -501,7 +501,7 @@ function backendInk(m,p){
    }
   });
  }
- if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.heightfield?'千峰竞秀已启用 · 连续地形光照 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
+ if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.heightfield?'千峰竞秀已启用 · 连绵峰峦与皴纹 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
  if(box&&item?.status==='ready'&&item.data.selection){const v=item.data.selection;box.textContent+=' · 候选 '+v.attempts+' · 构图评分 '+v.quality+'/100'+(v.novelty===null?'':' · 差异指数 '+v.novelty+'/100');}
  if(box&&item?.status==='ready'){const source={memory:'内存命中',disk:'磁盘命中',shared:'共享任务',generated:'新计算'}[item.cacheSource];if(source)box.textContent+=' · '+source;}
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';

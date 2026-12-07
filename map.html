@@ -293,7 +293,16 @@ const backendResults=new WeakMap();let backendUnavailable=false,backendEnabled=t
 function parseRelief(data){
  if(!data||data.version!==1||!Array.isArray(data.contours)||data.contours.length!==6||!Array.isArray(data.hatches)||data.hatches.length>320)throw Error('地形格式无效');
  let total=0;const path=(a,min,max)=>{if(!Array.isArray(a)||a.length<min||a.length>max||a.length%2||a.some(v=>!Number.isInteger(v)||v<0||v>1000))throw Error('地形坐标无效');total+=a.length;if(total>30000)throw Error('地形资料过大');return a;};
- return {contours:data.contours.map(level=>{if(!Array.isArray(level)||level.length>70)throw Error('等高线过多');return level.map(a=>path(a,6,520));}),hatches:data.hatches.map(a=>path(a,4,4))};
+ const result={contours:data.contours.map(level=>{if(!Array.isArray(level)||level.length>70)throw Error('等高线过多');return level.map(a=>path(a,6,520));}),hatches:data.hatches.map(a=>path(a,4,4))};
+ if(data.terrainVersion===2){
+  const arr=(a,max)=>{if(!Array.isArray(a)||a.length>max)throw Error('地形图层过大');return a;};
+  const marks=(a,max)=>arr(a,max).map(p=>{if(!Array.isArray(p)||p.length!==3||p.some(v=>!Number.isInteger(v))||p[0]<0||p[0]>1000||p[1]<0||p[1]>1000||p[2]<1||p[2]>100)throw Error('地貌符号无效');return p;});
+  result.terrainVersion=2;
+  result.rivers=arr(data.rivers,100).map(r=>{if(!r||!Number.isInteger(r.width)||r.width<2||r.width>10)throw Error('河流宽度无效');return {points:path(r.points,4,520),width:r.width};});
+  result.lakes=arr(data.lakes,16).map(a=>{const p=path(a,8,520);if(p[0]!==p.at(-2)||p[1]!==p.at(-1))throw Error('湖泊轮廓无效');return p;});
+  result.mountains=marks(data.mountains,110);result.forest=marks(data.forest,160);
+ }
+ return result;
 }
 function backendInk(m,p){
  const box=$('engineStatus'),retry=$('engineRetry');
@@ -304,7 +313,8 @@ function backendInk(m,p){
   item={status:'pending'};backendResults.set(p,item);
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
   const seed=hash(String(m.seed||m.name)).toString(16);
-  const url='/api/plugins/purrmap-engine/relief?seed='+encodeURIComponent(seed)+'&family='+p.family;
+  const wet=m.nodes.some(n=>/水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t));
+  const url='/api/plugins/purrmap-engine/relief?seed='+encodeURIComponent(seed)+'&family='+p.family+'&wet='+(wet?'1':'0');
   fetch(url,{credentials:'same-origin',signal:ctl.signal,cache:'no-store'}).then(async response=>{
    if(response.status===404||response.status===401||response.status===403){backendUnavailable=true;throw Error('后端未安装或不可访问');}
    if(!response.ok)throw Error('后端暂不可用');
@@ -317,9 +327,9 @@ function backendInk(m,p){
    }
   });
  }
- if(box)box.textContent=item?.status==='ready'?'后端精绘已启用 · 等高线与山势排线 · 零模型请求':item?.status==='pending'?'本地后端精绘中…':backendUnavailable?'未检测到后端 · 前端绘图正常':'前端绘图 · 后端可重试';
+ if(box)box.textContent=item?.status==='ready'?(item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable?'未检测到后端 · 前端绘图正常':'前端绘图 · 后端可重试';
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';
- if(item?.status!=='ready')return '';
+ if(item?.status!=='ready'||item.data.terrainVersion===2)return '';
  const scale=(a,i)=>Math.round(a[i]*p.W/1000)+' '+Math.round(a[i+1]*p.H/1000);
  const make=a=>{let d='M'+scale(a,0);for(let i=2;i<a.length;i+=2)d+='L'+scale(a,i);return d;};
  const lines=item.data.contours.map((level,i)=>'<path d="'+level.map(make).join(' ')+'" fill="none" stroke="#677859" stroke-width="'+(i%3===0?1.1:.65)+'" opacity="'+(.15+i*.018)+'" stroke-linejoin="round"/>').join('');
@@ -327,8 +337,37 @@ function backendInk(m,p){
  return '<g pointer-events="none" aria-hidden="true">'+lines+hatch+'</g>';
 }
 
+
+const terrainArtCache=new WeakMap();
+function paintTerrain(m,p,data){
+ if(terrainArtCache.has(data))return terrainArtCache.get(data);
+ const {W,H}=p,seed=m.seed||m.name,r=rng(seed+'/terrain-v2-art');
+ const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
+ const xy=(a,i)=>[Math.round(a[i]*W/1000*10)/10,Math.round(a[i+1]*H/1000*10)/10];
+ const path=a=>'M'+Array.from({length:a.length/2},(_,i)=>xy(a,i*2).join(' ')).join('L');
+ // Closed contour bands use the same field as slope strokes, mountains and waterways.
+ let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
+ const land=atlasBlob(W/2,H/2,W*.48,H*.46,r,36);
+ s+=atlasPolygon(land,'#e6e1c6','#b0a78a',.8);
+ const palette=['#d9dcbf','#cbd4b4','#b9c7a5','#a5b699','#91a589','#819477'];
+ for(let i=0;i<data.contours.length;i++){
+  const bands=data.contours[i].filter(a=>a[0]===a.at(-2)&&a[1]===a.at(-1));
+  if(bands.length)s+='<path d="'+bands.map(a=>path(a)+'Z').join(' ')+'" fill="'+palette[i]+'" fill-rule="evenodd" opacity=".72"/>';
+ }
+ for(let i=0;i<data.contours.length;i++)s+='<path d="'+data.contours[i].map(path).join(' ')+'" fill="none" stroke="#718367" stroke-width="'+(i%3===0?1:.6)+'" opacity="'+(.16+i*.026)+'" stroke-linejoin="round"/>';
+ s+='<path d="'+data.hatches.map(path).join(' ')+'" fill="none" stroke="#66765d" stroke-width=".85" opacity=".30" stroke-linecap="round"/>';
+ for(const [x,y,scale] of [...data.mountains].sort((a,b)=>a[1]-b[1])){const px=x*W/1000,py=y*H/1000;if(!near(px,py,33))s+=mountainMark(px,py,.38+scale*.009,r);}
+ for(const [x,y,scale] of data.forest){const px=x*W/1000,py=y*H/1000;if(!near(px,py,28))s+=tree(px,py,.35+scale*.006);}
+ // Paths are derived from the catchment network; no independently drawn random river.
+ for(const a of data.lakes){s+='<path d="'+path(a)+'Z" fill="#a9c2b7" stroke="#799b8c" stroke-width="1.5" stroke-linejoin="round"/>';}
+ for(const river of data.rivers){const d=path(river.points),w=river.width*.75;s+=line(d,'#78998b',w+1.2)+line(d,'#a8c6b7',w);}
+ // Keep a geographic boundary treatment for named districts, not an asserted border.
+ for(const n of p.nodes.filter(n=>/地区|地區|州城/.test(n.t)).slice(0,16)){const q=atlasBlob(n.x,n.y,42+r()*22,32+r()*18,r,12);s+='<polygon points="'+q.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#a39876" stroke-width="1" stroke-dasharray="4 5"/>';}
+ terrainArtCache.set(data,s);return s;
+}
+
 const atlasArtCache=new WeakMap();
-function paintAtlas(m,p){let base=atlasArtCache.get(p);if(base===undefined){base=m.kind==='city'?paintCityBase(m,p):paintWorldBase(m,p);atlasArtCache.set(p,base);}return base+backendInk(m,p)+atlasLinks(m,p)+atlasLabels(m,p);}
+function paintAtlas(m,p){const overlay=backendInk(m,p),data=backendResults.get(p)?.data;let base;if(m.kind==='world'&&embedded&&!preview&&backendEnabled&&data?.terrainVersion===2)base=paintTerrain(m,p,data);else{base=atlasArtCache.get(p);if(base===undefined){base=m.kind==='city'?paintCityBase(m,p):paintWorldBase(m,p);atlasArtCache.set(p,base);}}return base+overlay+atlasLinks(m,p)+atlasLabels(m,p);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}
 function buildHousePlan(m){

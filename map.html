@@ -300,7 +300,7 @@ function mountainMark(x,y,k,r,variant){return paintedMountain(x,y,k,r,variant);}
 function roads(m){return m.roads.map(([a,b])=>{a=m.nodes.find(n=>n.id===a);b=m.nodes.find(n=>n.id===b);let d=mode==='city'?`M${a.x} ${a.y} L${a.x} ${b.y} L${b.x} ${b.y}`:`M${a.x} ${a.y} Q${(a.x+b.x)/2+24} ${(a.y+b.y)/2-30} ${b.x} ${b.y}`;return line(d,'#f1e3c4',5)+line(d,'#9a8058',1.6,'5 5')}).join('')}
 function mapSymbol(n){return worldRenderer().mapSymbol(n);}
 function nodes(m){return m.nodes.map(n=>{let current=n.id===m.current,sel=n.id===selected;return `<g class="mapnode" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.n)}" transform="translate(${n.x} ${n.y})"><rect x="-32" y="-32" width="64" height="75" fill="transparent"/>${current||sel?`<ellipse rx="28" ry="24" fill="#f3e4c5" fill-opacity=".75" stroke="${current?'#a05648':'#718268'}" stroke-width="1.5" stroke-dasharray="4 3"/>`:''}${mapSymbol(n)}${current?'<circle cx="20" cy="-18" r="7" fill="#a05648" stroke="#f9f0d9" stroke-width="2"/>':''}<text class="maplabel" font-size="${Math.max(13,Math.min(22,25-Array.from(n.n||'').length*.6))}" text-anchor="middle" y="32">${esc(n.n)}</text></g>`}).join('')}
-function roomStyle(n){return worldRenderer().roomStyle(n);}
+function roomStyle(n){const spec=houseRoomSpec(n);return spec.known?spec.purpose:worldRenderer().roomStyle(n);}
 function roomDecor(n,k){const r=rng((active().seed||'house')+'/'+n.id),rect=(a,b,w,h,f='#ae9370')=>`<rect x="${a}" y="${b}" width="${w}" height="${h}" rx="3" fill="${f}" stroke="#82725a" stroke-width="1.2"/>`,circle=(a,b,c,f)=>`<circle cx="${a}" cy="${b}" r="${c}" fill="${f}" stroke="#88785c" stroke-width="1"/>`;let s='';
  if(k==='garden'){s=`<path d="M-55 34Q-28 -20 18 12T55 -28" fill="none" stroke="#e5ddbf" stroke-width="13" stroke-linecap="round"/>`+(/池|水|莲|蓮/.test(n.d||'')?`<ellipse cx="-30" cy="-5" rx="23" ry="29" fill="#a4bdb2" stroke="#7a9c91" stroke-width="1.3"/><path d="M-42 -9q12 -6 23 0m-20 12q11 -4 18 0" fill="none" stroke="#dce4cd"/>`:tree(-30,-5,1.15))+tree(39,-29,1.05)+tree(38,29,.85);}
  else if(k==='bed')s=rect(-56,-46,38,70,'#9e8969')+rect(-52,-42,30,16,'#f2e7ce')+rect(-52,-22,30,38,r()>.5?'#9eaa91':'#b29d8b')+rect(28,-42,28,23)+rect(28,13,27,12,'#b8ab85');
@@ -640,6 +640,56 @@ function parseHouse(d){
  return {houseVersion:1,width:d.width,height:d.height,rooms,doors};
 }
 const houseDisplayCache=new WeakMap();
+// House semantics are independent of the world pack and renderer.
+// Preserve explicit purposes; unknown rooms stay neutral.
+function houseRoomSpec(n={}){
+ const name=String(n.n||''),type=String(n.t||''),v=name+' '+type;
+ const match=x=>{
+  if(/厨房|廚房|膳房|灶房|kitchen/i.test(x))return ['room','kitchen','service'];
+  if(/卧室|臥室|卧房|臥房|寝室|寢室|寝殿|寢殿|主卧|次卧|客房|bedroom|guest room/i.test(x))return ['room','bed','private'];
+  if(/浴室|浴房|盥洗|卫生间|衛生間|洗手间|bathroom|restroom/i.test(x))return ['room','bath','private'];
+  if(/书房|書房|书斋|書齋|图书室|圖書室|办公室|辦公室|study|library|office/i.test(x))return ['room','study','quiet'];
+  if(/餐厅|餐廳|饭厅|飯廳|食堂|dining room/i.test(x))return ['room','dining','public'];
+  if(/客厅|客廳|会客|會客|大厅|大廳|正堂|议事|議事|宴会厅|宴會廳|living room|reception|great hall|lounge/i.test(x))return ['room','hall','public'];
+  if(/库房|庫房|仓库|倉庫|储藏|儲藏|杂物|雜物|storage|pantry|warehouse/i.test(x))return ['room','store','service'];
+  if(/药房|藥房|医务|醫務|infirmary|clinic/i.test(x))return ['room','medicine','service'];
+  if(/工坊|工作室|实验室|實驗室|workshop|laboratory|studio/i.test(x))return ['room','workshop','service'];
+  if(/庭院|院落|花园|花園|园林|園林|中庭|露台|courtyard|garden|terrace/i.test(x))return ['court','garden','public'];
+  if(/入口|大门|大門|门厅|門廳|玄关|玄關|entrance|foyer|^gate$/i.test(x))return ['gate','passage','public'];
+  if(/走廊|回廊|通道|过道|過道|corridor|hallway|passage/i.test(x))return ['corridor','passage','public'];
+  if(/户外|戶外|outdoor/i.test(x))return ['court','garden','public'];
+  return null;
+ };
+ const k=match(name)||match(type);
+ if(k)return {role:k[0],purpose:k[1],access:k[2],known:true};
+ return {role:'room',purpose:'room',access:'neutral',known:false};
+}
+function assignHouseRooms(m,p,rooms,doors){
+ const nodes=m.nodes||[],byId=new Map(),used=new Set(),adj=new Map(rooms.map(b=>[b.key,[]])),depth=new Map();
+ for(const d of doors)if(d.b!==null&&adj.has(d.a)&&adj.has(d.b)){adj.get(d.a).push(d.b);adj.get(d.b).push(d.a);}
+ const queue=rooms.filter(b=>b.role==='gate').map(b=>b.key);for(const k of queue)depth.set(k,0);
+ for(let i=0;i<queue.length;i++)for(const k of adj.get(queue[i])||[])if(!depth.has(k)){depth.set(k,depth.get(queue[i])+1);queue.push(k);}
+ const maxDepth=Math.max(1,...depth.values()),area=rooms.filter(b=>b.role==='room').map(b=>b.w*b.h),mean=area.reduce((a,b)=>a+b,0)/Math.max(1,area.length),span=Math.hypot(p.W,p.H)||1,unmatched=[];
+ const specs=nodes.map(n=>({n,spec:houseRoomSpec(n)})).sort((a,b)=>Number(a.spec.role==='room')-Number(b.spec.role==='room')||Number(b.spec.known)-Number(a.spec.known)||String(a.n.id).localeCompare(String(b.n.id)));
+ for(const {n,spec} of specs){
+  let options=rooms.filter(b=>!used.has(b)&&b.role===spec.role);
+  if(!options.length&&spec.role!=='room'){unmatched.push(n.id);options=rooms.filter(b=>!used.has(b)&&b.role==='room');}
+  if(!options.length)throw Error('可用房间不足');
+  const target=p.byId?.get(n.id)||n,score=b=>{
+   const dep=(depth.get(b.key)??maxDepth)/maxDepth,size=b.w*b.h/Math.max(1,mean),x=b.x+b.w/2,y=b.y+b.h/2;
+   let cost=Number.isFinite(target.x)&&Number.isFinite(target.y)?Math.hypot(x-target.x,y-target.y)/span*.75:0;
+   if(spec.access==='public')cost+=dep*.8+(spec.purpose==='hall'||spec.purpose==='dining'?Math.max(0,1.25-size)*.7:0);
+   if(spec.access==='private')cost+=(1-dep)*.85+Math.max(0,(adj.get(b.key)?.length||0)-1)*.28;
+   if(spec.access==='quiet')cost+=(1-dep)*.35;
+   if(spec.access==='service')cost+=Math.abs(dep-.45)*.35;
+   if(spec.purpose==='bath'||spec.purpose==='store')cost+=Math.max(0,size-1.1)*.3;
+   if(nodes.length===1&&spec.role==='room')cost-=Math.min(3,size)*.4;
+   return cost;
+  };
+  options.sort((a,b)=>score(a)-score(b)||a.key.localeCompare(b.key));const b=options[0];b.node=n;used.add(b);byId.set(n.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h});
+ }
+ return {byId,unmatched};
+}
 function houseDisplay(m,p,data){
  if(houseDisplayCache.has(data))return houseDisplayCache.get(data);
  const W=p.W,H=p.H,scale=Math.max(1,Math.floor(Math.min((W-100)/data.width,(H-100)/data.height))),ox=Math.round((W-data.width*scale)/2),oy=Math.round((H-data.height*scale)/2);
@@ -647,14 +697,8 @@ function houseDisplay(m,p,data){
  const roles=['room','court','corridor','gate'];
  const rooms=data.rooms.map((b,i)=>({key:'g'+i,x:ox+b.x*scale,y:oy+b.y*scale,w:b.w*scale,h:b.h*scale,role:roles[b.role],art:data.art?.rooms[i]}));
  const doors=data.doors.map(e=>({x:ox+e.x*scale,y:oy+e.y*scale,v:e.v,len:e.len*scale,a:'g'+e.a,b:e.b===null?null:'g'+e.b}));
- const byId=new Map(),used=new Set(),mid=b=>[b.x+b.w/2,b.y+b.h/2],assign=(n,b)=>{b.node=n;used.add(b);byId.set(n.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h});};
- const nodes=m.nodes,ordinary=rooms.filter(b=>b.role==='room');
- const roleOf=n=>getWorldpack().roomRole(n);
- const target=n=>p.byId.get(n.id)||n;
- const best=(n,candidates)=>{const t=target(n);return candidates.filter(b=>!used.has(b)).sort((a,b)=>{if(nodes.length===1)return b.w*b.h-a.w*a.h;const cost=q=>{const [x,y]=mid(q);return (x-t.x)**2+(y-t.y)**2;};return cost(a)-cost(b);})[0];};
- for(const n of nodes){const role=roleOf(n);if(role==='room')continue;const b=best(n,rooms.filter(b=>b.role===role));if(b)assign(n,b);}
- for(const n of nodes){if(byId.has(n.id))continue;const b=best(n,ordinary);if(!b)throw Error('可用房间不足');assign(n,b);}
- const out={...p,rooms,doors,byId,connected:true};houseDisplayCache.set(data,out);return out;
+ const {byId,unmatched}=assignHouseRooms(m,p,rooms,doors);
+ const out={...p,rooms,doors,byId,houseUnmatched:unmatched,connected:true};houseDisplayCache.set(data,out);return out;
 }
 function enginePlan(m){return m.kind==='house'?housePlan(m):atlasPlan(m);}
 
@@ -793,18 +837,6 @@ function buildHousePlan(m){
  for(let i=parts.length;i<target;i++){let k=0;for(let j=1;j<parts.length;j++)if(parts[j].w*parts[j].h/(shares[j]+1)>parts[k].w*parts[k].h/(shares[k]+1))k=j;shares[k]++}
  parts.forEach((b,i)=>split(b,shares[i]));
  if(flip){for(const b of rooms)b.x=W-b.x-b.w;if(entrySide==='W')entrySide='E';}if(flipY){for(const b of rooms)b.y=H-b.y-b.h;if(entrySide==='S')entrySide='N';}
- // Assign known places to slots using their relative source positions; inferred cells have no location IDs.
- const byId=new Map(),used=new Set(),mid=b=>[b.x+b.w/2,b.y+b.h/2];
- const assign=(n,b)=>{b.node=n;used.add(b);byId.set(n.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h})};
- const candidates=rooms.filter(b=>b.role==='room');
- const special=nodes.filter(n=>getWorldpack().roomRole(n,'local')!=='room');
- for(const n of special){let role=getWorldpack().roomRole(n,'local');const b=rooms.find(b=>b.role===role&&!used.has(b));if(b)assign(n,b);}
- const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x)),minY=Math.min(...nodes.map(n=>n.y)),maxY=Math.max(...nodes.map(n=>n.y));
- for(const n of nodes){if(byId.has(n.id))continue;const nx=(n.x-minX)/(maxX-minX||1),ny=(n.y-minY)/(maxY-minY||1);
-  const options=candidates.filter(b=>!used.has(b));if(!options.length)break;
-  options.sort((a,b)=>{if(count===1)return b.w*b.h-a.w*a.h;const score=q=>{const [u,v]=mid(q);return ((u-x)/w-(maxX===minX?.5:nx))**2+((v-y)/h-(maxY===minY?.5:ny))**2};return score(a)-score(b)});
-  assign(n,options[0]);
- }
  const shared=(a,b)=>{
   if(a.x+a.w===b.x||b.x+b.w===a.x){let lo=Math.max(a.y,b.y),hi=Math.min(a.y+a.h,b.y+b.h);if(hi-lo>=8)return {x:a.x+a.w===b.x?b.x:a.x,y:(lo+hi)/2,v:true,len:hi-lo};}
   if(a.y+a.h===b.y||b.y+b.h===a.y){let lo=Math.max(a.x,b.x),hi=Math.min(a.x+a.w,b.x+b.w);if(hi-lo>=8)return {x:(lo+hi)/2,y:a.y+a.h===b.y?b.y:a.y,v:false,len:hi-lo};}
@@ -818,7 +850,8 @@ function buildHousePlan(m){
  const side=entrySide;
  doors.push({x:side==='W'?entry.x:side==='E'?entry.x+entry.w:entry.x+entry.w/2,y:side==='N'?entry.y:side==='S'?entry.y+entry.h:entry.y+entry.h/2,v:side==='W'||side==='E',len:side==='W'||side==='E'?entry.h:entry.w,a:entry.key,b:null});
 
- return {W,H,rooms,doors,byId,family,connected:connected.size===rooms.length};
+ const {byId,unmatched}=assignHouseRooms(m,{W,H},rooms,doors);
+ return {W,H,rooms,doors,byId,houseUnmatched:unmatched,family,connected:connected.size===rooms.length};
 }
 const houseCache=new Map();
 function housePlan(m){
@@ -848,19 +881,19 @@ function paintHouse(m,p=housePlan(m)){
  for(const b of p.rooms){
   const {x,y,w,h}=b,n=b.node,court=b.role==='court',pass=b.role==='corridor'||b.role==='gate',cx=x+w/2,cy=y+h/2;
   const k=court?'garden':pass?'passage':n?roomStyle(n):'room';
-  const fill=court?'#d8dfc0':pass?'#eee4c9':'#e9d9b9',stroke='#665943';
+  const palette=worldRenderer().housePalette?.(k,b.role)||{fill:court?'#d8dfc0':pass?'#eee4c9':'#e9d9b9',stroke:'#665943'},fill=palette.fill,stroke=palette.stroke;
   const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],clip='pm-plan-'+b.key;
   if(n)s+='<g class="room mapnode" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(n.n)+'" aria-pressed="false">';
   else s+='<g pointer-events="none">';
-  s+='<rect x="'+(x+3)+'" y="'+(y+4)+'" width="'+w+'" height="'+h+'" fill="#8e7d5c" opacity=".15"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
-  if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#wood)" opacity=".30"/>';
+  s+='<rect x="'+(x+2)+'" y="'+(y+3)+'" width="'+w+'" height="'+h+'" fill="#8e7d5c" opacity=".12"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
+  if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#'+(palette.pattern||'wood')+')" opacity=".18"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
-  const style=n?k: ['study','hall','bed','store'][Math.floor(rng(seed+'/'+b.key+'/purpose')()*4)];
+  const style=court?'garden':pass?'passage':n?k:'room';
   s+='<g class="pm-scenery">';if(!dense)s+=houseDetails(b,style,seed);
   else {s+='<g class="pm-room-simple">';if(court){if(w>30&&h>30)s+=tree(cx,cy,Math.min(.8,w/70,h/70));}
   else if(!pass&&w>27&&h>23){const fw=Math.min(w*.35,32),fh=Math.min(h*.23,18);s+='<rect x="'+(x+w*.13)+'" y="'+(y+h*.16)+'" width="'+fw+'" height="'+fh+'" rx="1" fill="#b49b79" stroke="#857252" stroke-width=".7"/><path d="M'+(x+w*.13)+' '+(y+h*.16+fh/2)+'h'+fw+'" fill="none" stroke="#e4d4b4" stroke-width=".7"/>';}
   s+='</g>';if(n)s+='<g class="pm-room-detail"></g>';}
-  s+='</g></g>'+(dense?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+stroke+'" stroke-width="'+(court?1.5:2)+'"/>':inkOutline(pts,seed+'/'+b.key,stroke,court?1.8:3.2));
+  s+='</g></g><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+stroke+'" stroke-width="'+(court?1.6:pass?1.8:2.6)+'" stroke-linejoin="round"/>';
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
     s+='<rect class="pm-room-highlight" x="'+(x+2)+'" y="'+(y+2)+'" width="'+Math.max(0,w-4)+'" height="'+Math.max(0,h-4)+'" fill="none" stroke="#74866a" stroke-width="2.5"/><g class="pm-label" data-lw="'+tw+'" data-lh="'+(fs+5)+'" data-lx="'+cx+'" data-ly="'+(ly-fs*.86)+'"><rect class="pm-node-label" x="'+(cx-tw/2)+'" y="'+(ly-fs*.86)+'" width="'+tw+'" height="'+(fs+5)+'" rx="3" fill="#f8efda" stroke="#c5b493" stroke-width=".7"/><text class="roomlabel" x="'+cx+'" y="'+ly+'" text-anchor="middle" font-size="'+fs+'">'+esc(n.n)+'</text></g>';
     s+='<circle class="pm-current-dot" cx="'+(x+w-10)+'" cy="'+(y+10)+'" r="6" fill="#a05648" stroke="#f8f0dc" stroke-width="2"/>';
@@ -885,7 +918,7 @@ function paintHouse(m,p=housePlan(m)){
  }
  s+='</g>'; // Shared-wall openings are computed from geometry, not a hardcoded road overlay.
  for(const d of p.doors){const l=Math.min(19,d.len*.55),a=d.v?'M'+d.x+' '+(d.y-l/2)+'v'+l:'M'+(d.x-l/2)+' '+d.y+'h'+l;
-  s+=line(a,'#f4e9cd',6)+line(d.v?'M'+d.x+' '+(d.y-l/2)+'h'+l:'M'+(d.x-l/2)+' '+d.y+'v'+l,'#9d8967',1.1);
+  s+=line(a,'#f4e9cd',5);const doorArt=worldRenderer().houseDoor?.(d,l);s+=doorArt===undefined?line(d.v?'M'+d.x+' '+(d.y-l/2)+'h'+l:'M'+(d.x-l/2)+' '+d.y+'v'+l,'#9d8967',1.1):doorArt;
  }
  if(dense)s+='<g id="pm-active-windows" class="pm-scenery" pointer-events="none"></g>';
  return s;

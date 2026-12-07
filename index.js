@@ -56,6 +56,16 @@ Object.defineProperty(window,'PurrMapBridge',{configurable:true,value:Object.fre
 },snapshot:previewSnapshot,open:showMap})});
 function notifyPreview(){window.dispatchEvent(new Event('purrmap:preview-update'));}
 function neutralizeTemplate(s){return String(s??'').replace(/<%[\s\S]*?%>/g,' [模板已省略] ').replace(/<%/g,'＜％').replace(/%>/g,'％＞');}
+// Cheap local hints only. Never use them as proof of a story event.
+function geographyHints(rows){
+ const reasons=new Set(),patterns=[
+ ['出行与移动',/抵达|抵達|到达|到達|到访|到訪|来到|來到|前往|赶往|趕往|踏入|走进|走進|进入|進入|离开|離開|返回|回到|搬进|搬進|迁往|遷往|穿过|穿過|经过|經過|途经|途經|下榻|入住|登上|下楼|下樓|上楼|上樓|出城|入城|进城|進城|出发|出發|启程|啟程|乘船|乘车|乘車|\b(?:arriv(?:e|ed|es)|enter(?:ed|s)?|depart(?:ed|s)?|travel(?:led|ed|s)?|move[d]? to|went to|walked into|returned to|checked in)\b/i],
+ ['空间与地理描述',/(?:新建|新开|新開|另有|附近有|旁边有|旁邊有|坐落|位于|位於|毗邻|毗鄰|通往|相连|相連|隔着|隔著|对岸|對岸|以北|以南|以东|以東|以西|东边|東邊|西边|西邊|北边|北邊|南边|南邊|地下[一二三四五六七八九十0-9]+层|地下[一二三四五六七八九十0-9]+層|[一二三四五六七八九十0-9]+[楼樓层層](?:的|客房|卧室|臥室|大厅|大廳|书房|書房)|\b(?:located in|next to|north of|south of|east of|west of|across from|leads to|new building|new room|basement|[1-9]\d?F)\b)/i],
+ ['建筑与地貌变化',/倒塌|坍塌|焚毁|焚毀|烧毁|燒毀|毁坏|毀壞|废墟|廢墟|重建|修缮|修繕|翻修|扩建|擴建|拆除|封路|封锁|封鎖|改道|决堤|決堤|淹没|淹沒|地震|火灾|火災|\b(?:collapsed|destroyed|burned down|burnt down|rebuilt|renovated|demolished|flooded|road closed)\b/i]
+ ];
+ let chars=0;for(const row of rows){const v=String(row||'');chars+=v.length;for(const [name,re] of patterns)if(re.test(v))reasons.add(name);}
+ return {reasons:[...reasons],chars,rows:rows.length};
+}
 function selectRecent(rows,budget){const out=[];let length=0,complete=true;for(let i=rows.length-1;i>=0;i--){const row=String(rows[i]),remaining=budget-length;if(row.length+2>remaining){complete=false;if(!out.length&&remaining>100)out.unshift(row.slice(0,Math.floor(remaining*.25))+'\n[本条正文中段省略]\n'+row.slice(-Math.max(1,Math.floor(remaining*.75)-20)));break;}out.unshift(row);length+=row.length+2;}return {text:out.join('\n\n'),complete};}
 let aiRunning=false;
 window.addEventListener('message',async e=>{
@@ -76,7 +86,7 @@ window.addEventListener('message',async e=>{
   let pattern=/地理|地區|地区|城池|城鎮|城镇|地圖|地图|山川|河流|街道|府邸|宅院|房間|房间|地點|地点|國家|国家|疆域|州|縣|县|京城|王都|港口|郡|村落|方位|region|city|location|geography|map|town|room/i;
   const sorted=enabled.map((x,i)=>({x,i,priority:pattern.test([x.comment,x.name,...(Array.isArray(x.key)?x.key:[]),...(Array.isArray(x.keys)?x.keys:[])].join(' '))?1:0})).sort((a,b)=>b.priority-a.priority||a.i-b.i);
   let lore='',included=0;for(const {x,priority} of sorted){if(!full&&!priority)continue;const entry='\n【'+(x.comment||x.name||'世界书条目')+'】\n'+neutralizeTemplate(x.content).slice(0,full?3500:1800);if(lore.length+entry.length>(full?10000:4000))continue;lore+=entry;included++;}if(lore)parts.push('【世界书（地理相关優先，限量）】'+lore);notes.push('世界书 '+included+'/'+enabled.length+' 条');}
-  parts.push('【近期剧情（最后发生的正文優先判定位置）】\n'+messages);reply(true,{text:parts.join('\n\n'),note:notes.join('；'),stamp:stamp(currentPrefixes),empty:recent.length===0,complete:selected.complete&&(!incremental||eligible.length<=recent.length),coverageComplete:selected.complete&&eligible.length<=recent.length});
+  parts.push('【近期剧情（最后发生的正文優先判定位置）】\n'+messages);reply(true,{text:parts.join('\n\n'),note:notes.join('；'),stamp:stamp(currentPrefixes),empty:recent.length===0,complete:selected.complete&&(!incremental||eligible.length<=recent.length),coverageComplete:selected.complete&&eligible.length<=recent.length,hints:geographyHints(recent.map(({m})=>neutralizeTemplate(m.mes))),checkpointValid:!!incremental,sourceCount:eligible.length,scanLimit:count,sourceLimit:full?32000:10000});
  }else{
   if(aiRunning)throw Error('已有地理解析请求在执行');if(typeof c.generateRaw!=='function')throw Error('此酒馆版本不支援 generateRaw，请改用独立 API');if(typeof data.prompt!=='string'||data.prompt.length>350000||typeof data.system!=='string'||data.system.length>16000)throw Error('请求资料过長');
   aiRunning=true;try{const result=await c.generateRaw({prompt:neutralizeTemplate(data.prompt),systemPrompt:neutralizeTemplate(data.system)});if(typeof result!=='string')throw Error('酒馆未返回文字');reply(true,result);}finally{aiRunning=false;}

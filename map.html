@@ -477,7 +477,7 @@ function renderTerrainRoutes(plan,kind){
  }).join('');
 }
 
-function atlasLinks(m,p){return m.roads.map(([a,b])=>{const A=p.byId.get(a),B=p.byId.get(b);if(!A||!B)return '';let d=atlasCurve(A,B,m.kind==='world'?.12:0);if(m.kind==='city'&&p.regionalProfile==='river'&&p.cityBridges?.length){const left=p.cityWater[0]*p.W/1000,right=p.cityWater[1]*p.W/1000;if((A.x<=left&&B.x>=right)||(B.x<=left&&A.x>=right)){const best=[...p.cityBridges].sort((a,b)=>Math.abs(a[1]*p.H/1000-(A.y+B.y)/2)-Math.abs(b[1]*p.H/1000-(A.y+B.y)/2))[0],y=best[1]*p.H/1000;d='M'+A.x+' '+A.y+'L'+(A.x<B.x?left:right)+' '+y+'L'+(A.x<B.x?right:left)+' '+y+'L'+B.x+' '+B.y;}}return line(d,'#f6ead0',5)+line(d,'#956e46',2,'5 4');}).join('');}
+function atlasLinks(m,p){return m.roads.map(([a,b])=>{const A=p.byId.get(a),B=p.byId.get(b);if(!A||!B)return '';let d=atlasCurve(A,B,m.kind==='world'?.12:0);if(m.kind==='city'&&p.cityFortification){const route=worldRenderer().cityBoundaryRoute?.(A,B,p.cityFortification,p.W,p.H);if(route){if(!route.length)return '';d='M'+route.map(q=>(q[0]*p.W/1000)+' '+(q[1]*p.H/1000)).join('L');return line(d,'#f6ead0',5)+line(d,'#956e46',2,'5 4');}}if(m.kind==='city'&&p.regionalProfile==='river'&&p.cityBridges?.length){const left=p.cityWater[0]*p.W/1000,right=p.cityWater[1]*p.W/1000;if((A.x<=left&&B.x>=right)||(B.x<=left&&A.x>=right)){const best=[...p.cityBridges].sort((a,b)=>Math.abs(a[1]*p.H/1000-(A.y+B.y)/2)-Math.abs(b[1]*p.H/1000-(A.y+B.y)/2))[0],y=best[1]*p.H/1000;d='M'+A.x+' '+A.y+'L'+(A.x<B.x?left:right)+' '+y+'L'+(A.x<B.x?right:left)+' '+y+'L'+B.x+' '+B.y;}}return line(d,'#f6ead0',5)+line(d,'#956e46',2,'5 4');}).join('');}
 function paintCityBase(m,p){return worldRenderer().paintCityBase(m,p);}
 function paintWorldBase(m,p){return worldRenderer().paintWorldBase(m,p);}
 const backendResults=new WeakMap();let backendUnavailable=new Set(),backendEnabled=true;
@@ -513,8 +513,9 @@ const regionalCityCache=new WeakMap();
 function regionalCity(m,data){
  if(!data?.cityVersion)return data;
  const parent=state.maps[m.parent]?.nodes.find(n=>n.id===m.parentNode),pack=worldRenderer(),profile=pack.cityProfile?.(m,parent)||'classic';
- const old=regionalCityCache.get(data);if(old?.profile===profile)return old.data;
- const shaped=pack.shapeRegionalCity?.(data,profile)||data;regionalCityCache.set(data,{profile,data:shaped});return shaped;
+ const mode=pack.cityFortification?.(m,parent,profile)||'none',key=profile+'/'+mode;
+ const old=regionalCityCache.get(data);if(old?.key===key)return old.data;
+ const base=pack.shapeRegionalCity?.(data,profile)||data,shaped=pack.fortifyCity?.(base,mode)||base;regionalCityCache.set(data,{key,data:shaped});return shaped;
 }
 /* Civic hierarchy is a soft preference; manual pins and explicit
    relative directions have priority. All automatic positions are land candidates. */
@@ -540,6 +541,8 @@ function cityDisplay(m,p,data){
  };
  for(const e of data.roads){add(e.points[0],e.points[1],false,e.outer);add(e.points[2],e.points[3],false,e.outer);}
  for(const b of data.blocks){let x=0,y=0;for(let i=0;i<b.points.length;i+=2){x+=b.points[i];y+=b.points[i+1];}add(Math.round(x/(b.points.length/2)),Math.round(y/(b.points.length/2)),true);}
+ const fort=data.fortification;
+ if(fort){for(const g of fort.gates){const x=g.p[0]*W/1000,y=g.p[1]*H/1000,k='gate:'+g.dir;candidates.set(k,{x,y,key:k,gate:g.dir,outer:true,block:false,...metrics(x,y)});}for(const [i,q] of fort.exterior.entries()){const x=q[0]*W/1000,y=q[1]*H/1000,k='outside:'+i;candidates.set(k,{x,y,key:k,outside:true,block:true,outer:true,...metrics(x,y)});}}
  const pool=[...candidates.values()],placed=new Map(),owners=new Map(),roles=new Map(p.nodes.map(n=>[n.id,citySpatialRole(n)])),relations=geoRelations(p.nodes),source=new Map(p.nodes.map(n=>[n.id,n]));
  const rank={palace:0,gate:1,burial:2,hunt:3,outer:4,inner:5,directional:6,estate:7,office:8,warehouse:9,market:10,academy:11,temple:12,garden:13,residential:14};
  const ordered=[...p.nodes].sort((a,b)=>(rank[roles.get(a.id)]??15)-(rank[roles.get(b.id)]??15)||a.id.localeCompare(b.id));
@@ -547,6 +550,7 @@ function cityDisplay(m,p,data){
  const preference=(n,q)=>{
   const role=roles.get(n.id),rad=q.rad,edge=q.edge,dist=Math.hypot(n.x-q.x,n.y-q.y)/span;
   let cost=dist*(role ? .25 : 1);
+  if(fort){const outside=['burial','hunt','outer'].includes(role);if(outside!==!!q.outside)cost+=2200;if(role==='gate'&&!q.gate)cost+=2200;if(role!=='gate'&&q.gate)cost+=2200;}
   if(role==='palace')cost+=rad*370+(q.block?0:38);
   else if(role==='burial'||role==='hunt'||role==='outer')cost+=edge*2.1+Math.max(0,.82-rad)*340+(q.block?0:35);
   else if(role==='gate')cost+=edge*5+(q.outer?0:70);
@@ -591,7 +595,7 @@ function cityDisplay(m,p,data){
  const geoUnmatched=relations.filter(e=>!directionOkay(byId.get(e.id),byId.get(e.anchor),e.direction)).length;
  const hierarchyUnmatched=nodes.filter(n=>{const a=placed.get(n.id),role=roles.get(n.id);return role==='palace'?a.rad>.65:role==='gate'?a.edge>35:['burial','hunt','outer'].includes(role)?a.rad<.65:false;}).length;
  const waterPins=nodes.filter(n=>pins[n.id]&&data.water&&n.x>data.water[0]*W/1000&&n.x<data.water[1]*W/1000).length;
- const out={...p,nodes,byId,regionalProfile:data.regionalProfile,cityWater:data.water,cityBridges:data.bridges,cityGeoUnmatched:geoUnmatched,cityHierarchyUnmatched:hierarchyUnmatched,cityWaterPins:waterPins};cityDisplayCache.set(data,{base:p,key,plan:out});return out;
+ const out={...p,nodes,byId,regionalProfile:data.regionalProfile,cityWater:data.water,cityBridges:data.bridges,cityFortification:fort,cityGeoUnmatched:geoUnmatched,cityHierarchyUnmatched:hierarchyUnmatched,cityWaterPins:waterPins};cityDisplayCache.set(data,{base:p,key,plan:out});return out;
 }
 function paintNaturalCity(m,p,data){const key=JSON.stringify([artQuality,p.nodes.map(n=>[n.id,n.x,n.y,n.n,n.t,n.d])]);const old=cityArtCache.get(data);if(old?.key===key)return old.svg;const s=worldRenderer().paintNaturalCity(m,p,data);cityArtCache.set(data,{key,svg:s});return s;}
 function parseHouse(d){
@@ -711,7 +715,7 @@ function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embed
  const regionalData=m.kind==='world'&&data?.heightfield?{...data,climate:climateField(m,data)}:null;
  const heritage=routes?worldRenderer().transportVignettes?.(m,p,regionalData,routes)||'':'';
  const info=$('pmRouteNote');info.textContent=routes?'水系及道路走向为地形推演 · '+routes.recorded.length+' 条已记连通'+(routes.unresolved?' · '+routes.unresolved+' 条走向待核对'+(routes.coastal?'（未画未解陆路）':''):'')+(routes.inferred.length?' · '+routes.inferred.length+' 条可选推演交通':''):(p.regionalProfile?({river:'沿河街坊 · 河道与桥位为示意',port:'港城陆岸 · 海岸为示意',hill:'山地错落街坊 · 示意',dry:'干旱紧凑街坊 · 示意'}[p.regionalProfile]||'地形、补充空间与通行结构为示意'):'地形、补充空间与通行结构为示意');
- if(m.kind==='city'&&data?.cityVersion===1&&worldRenderer().cityZonePlan){const z=worldRenderer().cityZonePlan(p,data),count=z.zones.filter(v=>v.source!==null).length;info.textContent+=' · '+count+' 处功能街坊推演'+(z.unmatched.length?' · '+z.unmatched.length+' 个地点未匹配街坊':'')+(p.cityGeoUnmatched?' · '+p.cityGeoUnmatched+' 条明确方位待核对':'')+(p.cityHierarchyUnmatched?' · '+p.cityHierarchyUnmatched+' 处空间等级待核对':'')+(p.cityWaterPins?' · '+p.cityWaterPins+' 处手动位置在水面':'');}
+ if(m.kind==='city'&&data?.cityVersion===1&&worldRenderer().cityZonePlan){const z=worldRenderer().cityZonePlan(p,data),count=z.zones.filter(v=>v.source!==null).length;info.textContent+=' · '+count+' 处功能街坊推演'+(z.unmatched.length?' · '+z.unmatched.length+' 个地点未匹配街坊':'')+(p.cityGeoUnmatched?' · '+p.cityGeoUnmatched+' 条明确方位待核对':'')+(p.cityHierarchyUnmatched?' · '+p.cityHierarchyUnmatched+' 处空间等级待核对':'')+(p.cityWaterPins?' · '+p.cityWaterPins+' 处手动位置在水面':'')+(p.cityFortification?' · 城墙及城外为示意':'');}
  pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-inferred-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'inferred'):'')+'</g><g class="pm-recorded-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'recorded'):atlasLinks(m,p))+'</g><g class="pm-human-scenery" pointer-events="none" aria-hidden="true">'+heritage+'</g>'+atlasLabels(m,p,regionalData);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}

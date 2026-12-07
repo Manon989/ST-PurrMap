@@ -7,7 +7,7 @@
 .quick-map pre{font:inherit;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto;margin:7px 0;color:#536452}
 .quick-draft{border-top:1px solid #d9cdb4;margin-top:8px;padding-top:8px}.quick-draft[hidden]{display:none}.quick-map .demo-warning{color:#a05648}
 body.preview .quick-map{display:none!important}#aiSettings{scroll-margin-top:12px}
-</style></head><body><main><header><div><h1>丹青舆图</h1><small>PURRMAP · 山河有迹</small></div><div class="seal">山河行迹</div></header><section><nav class="tabs" aria-label="地图类型"><button data-map="world" class="active">天下</button><button data-map="city">城中</button><button data-map="house">宅院</button></nav><div class="quick-map" id="quickMap"><h2>自动绘图</h2><p id="quickGuide">读取剧情，由 AI 整理地点，再由程序绘制地图。不需要文生图 API。</p><div class="quick-actions"><button type="button" class="primary" id="quickGenerate">生成地点</button><button type="button" id="quickUpdate">更新地图</button><button type="button" id="quickSettings">模型与绘图设置</button><button type="button" id="quickBlank">新建空白地图</button><button type="button" id="quickRedraw" style="grid-column:1/-1">本地重绘 · 零额外 API</button></div><p id="quickStatus" role="status">首次使用可直接选择生成地图。</p><div style="font-size:12px;line-height:1.5;color:#786b50;margin:6px 0"><label><input type="checkbox" id="engineEnabled" checked> 可选后端山河 / 城郭精绘</label> · <span id="engineStatus" role="status">本地前端绘图</span> <button id="engineRetry" type="button" hidden>重新检测</button></div><button type="button" id="quickRaw" hidden>查看原始回复 / 手动校验</button><div class="quick-draft" id="quickDraft" hidden><strong>地图草稿 · 请检查后保存</strong><pre id="quickPreview"></pre><div class="quick-actions"><button type="button" id="quickApply" class="primary">确认保存</button><button type="button" id="quickDiscard">舍弃草稿</button></div></div></div><div class="crumb"><span id="crumb"></span><span><span id="saveStatus">独立测试</span></span></div><div class="mapframe"><div class="viewport" id="viewport"><svg id="map" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" aria-label="交互地图"></svg></div><div class="tools"><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="缩小">−</button><button id="locate" aria-label="定位">◎</button></div></div><div class="legend"><span><i class="dot"></i>人物所在</span><span><i class="line"></i>已记道路</span><span>点选地名 · 双指缩放 · 拖动</span><span>地形、补充空间与通行结构为示意</span></div><div class="info" id="info"></div><details class="editor"><summary>手动编辑与地图管理</summary><div class="editgrid"><button id="add">＋ 新地点</button><button id="edit">修订选中</button><button id="link">添加道路</button><button id="child">建立下级地图</button><button id="export">汇出地图</button><button id="import">汇入地图</button><button id="demo">载入试绘</button><button id="clear">新建空白图</button></div><input id="file" type="file" accept="application/json,.json" hidden><p id="notice" role="status"></p></details><details class="editor"><summary>行旅足迹与人物定位</summary><p id="mvuStatus">独立测试：没有酒馆 MVU 连接。</p><label class="ai-check"><input type="checkbox" id="mvuAuto" checked>读取 MVU 位置（只读，不改变原变量）</label><p id="trailStatus"></p><div id="trailList"></div></details><details class="editor ai-editor" id="aiSettings"><summary>模型与绘图设置</summary><p>先读取或贴入资料 → 生成草稿 → 校验 → 确认入图。开启面板不会发送 API 请求。</p><label>模型连接<select id="aiSource"><option value="st">酒馆当前连接（当前模型）</option><option value="custom">独立 OpenAI 相容 API</option></select></label><div id="aiCustom" hidden><label>API Base URL<input id="aiUrl" placeholder="https://example.com/v1"></label><label>API Key（仅本次聊天面板记忆）<input id="aiKey" type="password" autocomplete="off"></label><label>模型<input id="aiModel" list="aiModelList" placeholder="填入模型 ID"><datalist id="aiModelList"></datalist></label><button id="aiModels">读取模型列表</button><p>独立连接需 API 允许浏览器跨域请求（CORS）。</p></div><label>主角名称<input id="aiPlayer" placeholder="例如 顾珞琛"></label><label>读取最近楼层数<input id="aiCount" type="number" min="1" max="200" value="20"></label><label class="ai-check"><input type="checkbox" id="aiLore" checked>同时读取角色卡及主世界书（若可用）</label><label>资料规模<select id="aiBudget"><option value="light">轻量（推荐，约1.6万字符）</option><option value="full">详细（约4.8万字符）</option></select></label><button id="aiCollect">读取当前聊天</button><button type="button" id="aiTest">测试模型连接（短请求）</button><label class="ai-check"><input type="checkbox" id="aiAuto">本次聊天面板初始化后，新回复自动生成草稿（关闭面板亦可；可能消耗 Token）</label><label>待解析资料（可手动编辑或贴入）<textarea id="aiText" rows="5" placeholder="贴入世界设定或剧情正文"></textarea></label><details><summary>内置提示词（可修改）</summary><textarea id="aiSystem" rows="7"></textarea></details><div class="editgrid"><button id="aiGenerate">生成地图草稿</button><button id="aiApply" disabled>确认写入地图</button><button id="aiDiscard">舍弃草稿</button></div><details id="rawDetails"><summary>原始 JSON / 手动校验</summary><textarea id="aiRaw" rows="6" placeholder="贴入 AI JSON 亦可离线校验"></textarea><button id="aiValidate">校验 JSON 草稿</button></details><p id="aiStatus" role="status"></p><pre id="aiPreview"></pre></details>
+</style></head><body><main><header><div><h1>丹青舆图</h1><small>PURRMAP · 山河有迹</small></div><div class="seal">山河行迹</div></header><section><nav class="tabs" aria-label="地图类型"><button data-map="world" class="active">天下</button><button data-map="city">城中</button><button data-map="house">宅院</button></nav><div class="quick-map" id="quickMap"><h2>自动绘图</h2><p id="quickGuide">读取剧情，由 AI 整理地点，再由程序绘制地图。不需要文生图 API。</p><div class="quick-actions"><button type="button" class="primary" id="quickGenerate">生成地点</button><button type="button" id="quickUpdate">更新地图</button><button type="button" id="quickSettings">模型与绘图设置</button><button type="button" id="quickBlank">新建空白地图</button><button type="button" id="quickRedraw" style="grid-column:1/-1">本地重绘 · 零额外 API</button></div><p id="quickStatus" role="status">首次使用可直接选择生成地图。</p><div style="font-size:12px;line-height:1.5;color:#786b50;margin:6px 0"><label><input type="checkbox" id="engineEnabled" checked> 可选后端山河 / 城郭 / 宅居精绘</label> · <span id="engineStatus" role="status">本地前端绘图</span> <button id="engineRetry" type="button" hidden>重新检测</button></div><button type="button" id="quickRaw" hidden>查看原始回复 / 手动校验</button><div class="quick-draft" id="quickDraft" hidden><strong>地图草稿 · 请检查后保存</strong><pre id="quickPreview"></pre><div class="quick-actions"><button type="button" id="quickApply" class="primary">确认保存</button><button type="button" id="quickDiscard">舍弃草稿</button></div></div></div><div class="crumb"><span id="crumb"></span><span><span id="saveStatus">独立测试</span></span></div><div class="mapframe"><div class="viewport" id="viewport"><svg id="map" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" aria-label="交互地图"></svg></div><div class="tools"><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="缩小">−</button><button id="locate" aria-label="定位">◎</button></div></div><div class="legend"><span><i class="dot"></i>人物所在</span><span><i class="line"></i>已记道路</span><span>点选地名 · 双指缩放 · 拖动</span><span>地形、补充空间与通行结构为示意</span></div><div class="info" id="info"></div><details class="editor"><summary>手动编辑与地图管理</summary><div class="editgrid"><button id="add">＋ 新地点</button><button id="edit">修订选中</button><button id="link">添加道路</button><button id="child">建立下级地图</button><button id="export">汇出地图</button><button id="import">汇入地图</button><button id="demo">载入试绘</button><button id="clear">新建空白图</button></div><input id="file" type="file" accept="application/json,.json" hidden><p id="notice" role="status"></p></details><details class="editor"><summary>行旅足迹与人物定位</summary><p id="mvuStatus">独立测试：没有酒馆 MVU 连接。</p><label class="ai-check"><input type="checkbox" id="mvuAuto" checked>读取 MVU 位置（只读，不改变原变量）</label><p id="trailStatus"></p><div id="trailList"></div></details><details class="editor ai-editor" id="aiSettings"><summary>模型与绘图设置</summary><p>先读取或贴入资料 → 生成草稿 → 校验 → 确认入图。开启面板不会发送 API 请求。</p><label>模型连接<select id="aiSource"><option value="st">酒馆当前连接（当前模型）</option><option value="custom">独立 OpenAI 相容 API</option></select></label><div id="aiCustom" hidden><label>API Base URL<input id="aiUrl" placeholder="https://example.com/v1"></label><label>API Key（仅本次聊天面板记忆）<input id="aiKey" type="password" autocomplete="off"></label><label>模型<input id="aiModel" list="aiModelList" placeholder="填入模型 ID"><datalist id="aiModelList"></datalist></label><button id="aiModels">读取模型列表</button><p>独立连接需 API 允许浏览器跨域请求（CORS）。</p></div><label>主角名称<input id="aiPlayer" placeholder="例如 顾珞琛"></label><label>读取最近楼层数<input id="aiCount" type="number" min="1" max="200" value="20"></label><label class="ai-check"><input type="checkbox" id="aiLore" checked>同时读取角色卡及主世界书（若可用）</label><label>资料规模<select id="aiBudget"><option value="light">轻量（推荐，约1.6万字符）</option><option value="full">详细（约4.8万字符）</option></select></label><button id="aiCollect">读取当前聊天</button><button type="button" id="aiTest">测试模型连接（短请求）</button><label class="ai-check"><input type="checkbox" id="aiAuto">本次聊天面板初始化后，新回复自动生成草稿（关闭面板亦可；可能消耗 Token）</label><label>待解析资料（可手动编辑或贴入）<textarea id="aiText" rows="5" placeholder="贴入世界设定或剧情正文"></textarea></label><details><summary>内置提示词（可修改）</summary><textarea id="aiSystem" rows="7"></textarea></details><div class="editgrid"><button id="aiGenerate">生成地图草稿</button><button id="aiApply" disabled>确认写入地图</button><button id="aiDiscard">舍弃草稿</button></div><details id="rawDetails"><summary>原始 JSON / 手动校验</summary><textarea id="aiRaw" rows="6" placeholder="贴入 AI JSON 亦可离线校验"></textarea><button id="aiValidate">校验 JSON 草稿</button></details><p id="aiStatus" role="status"></p><pre id="aiPreview"></pre></details>
 <dialog id="formDialog"><form id="placeForm"><h2 id="formTitle">新地点</h2><label>名称<input id="pName" maxlength="50" required></label><label>类型<select id="pType"></select></label><label>简介<textarea id="pDesc" maxlength="2000" rows="3"></textarea></label><label>相对地点<select id="pAnchor"></select></label><label>方位<select id="pDirection"><option value="">自动排列</option><option value="N">北</option><option value="NE">东北</option><option value="E">东</option><option value="SE">东南</option><option value="S">南</option><option value="SW">西南</option><option value="W">西</option><option value="NW">西北</option></select></label><label class="check"><input id="pRoad" type="checkbox">与相对地点连接道路</label><div class="actions"><button type="button" id="cancelForm">取消</button><button type="submit">确认</button></div></form></dialog></section><div class="foot">卷四 · 剧情联动　／　山河有迹</div></main>
 <script>
 'use strict';
@@ -346,9 +346,43 @@ function paintNaturalCity(m,p,data){
  cityArtCache.set(data,s);return s;
 }
 
+
+function parseHouse(d){
+ if(!d||d.version!==1||d.houseVersion!==1)throw Error('宅居协议无效');
+ const num=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+ if(!num(d.width,1,2000)||!num(d.height,1,2000)||!Array.isArray(d.rooms)||d.rooms.length<2||d.rooms.length>240||!Array.isArray(d.doors)||d.doors.length>720)throw Error('宅居数据超限');
+ const rooms=d.rooms.map(b=>{if(!b||!num(b.x,0,d.width)||!num(b.y,0,d.height)||!num(b.w,1,d.width-b.x)||!num(b.h,1,d.height-b.y)||!num(b.role,0,3))throw Error('房间几何无效');return {x:b.x,y:b.y,w:b.w,h:b.h,role:b.role};});
+ const on=(b,e)=>e.v?(e.x===b.x||e.x===b.x+b.w)&&e.y-e.len/2>=b.y&&e.y+e.len/2<=b.y+b.h:(e.y===b.y||e.y===b.y+b.h)&&e.x-e.len/2>=b.x&&e.x+e.len/2<=b.x+b.w;
+ for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++){const a=rooms[i],b=rooms[j];if(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)throw Error('房间重叠');}
+ const adj=rooms.map(()=>[]);let ext=0;
+ const doors=d.doors.map(e=>{if(!e||!num(e.x,0,d.width)||!num(e.y,0,d.height)||!num(e.len,2,Math.max(d.width,d.height))||typeof e.v!=='boolean'||!num(e.a,0,rooms.length-1)||!(e.b===null||num(e.b,0,rooms.length-1))||e.a===e.b||!on(rooms[e.a],e)||e.b!==null&&!on(rooms[e.b],e))throw Error('门洞几何无效');
+  if(e.b===null){ext++;if(rooms.some((b,i)=>i!==e.a&&on(b,e)))throw Error('出口被阻挡');}else{adj[e.a].push(e.b);adj[e.b].push(e.a);}return {x:e.x,y:e.y,v:e.v,len:e.len,a:e.a,b:e.b};});
+ const q=[0],seen=new Set(q);for(let i=0;i<q.length;i++)for(const k of adj[q[i]])if(!seen.has(k)){seen.add(k);q.push(k);}
+ if(seen.size!==rooms.length||ext!==1)throw Error('宅居不连通');
+ return {houseVersion:1,width:d.width,height:d.height,rooms,doors};
+}
+const houseDisplayCache=new WeakMap();
+function houseDisplay(m,p,data){
+ if(houseDisplayCache.has(data))return houseDisplayCache.get(data);
+ const W=p.W,H=p.H,scale=Math.max(1,Math.floor(Math.min((W-100)/data.width,(H-100)/data.height))),ox=Math.round((W-data.width*scale)/2),oy=Math.round((H-data.height*scale)/2);
+ if(ox<0||oy<0)throw Error('宅居画布不足');
+ const roles=['room','court','corridor','gate'];
+ const rooms=data.rooms.map((b,i)=>({key:'g'+i,x:ox+b.x*scale,y:oy+b.y*scale,w:b.w*scale,h:b.h*scale,role:roles[b.role]}));
+ const doors=data.doors.map(e=>({x:ox+e.x*scale,y:oy+e.y*scale,v:e.v,len:e.len*scale,a:'g'+e.a,b:e.b===null?null:'g'+e.b}));
+ const byId=new Map(),used=new Set(),mid=b=>[b.x+b.w/2,b.y+b.h/2],assign=(n,b)=>{b.node=n;used.add(b);byId.set(n.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h});};
+ const nodes=m.nodes,ordinary=rooms.filter(b=>b.role==='room');
+ const roleOf=n=>/庭|园|園|池|户外|戶外/.test(n.n+' '+n.t)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(n.n+' '+n.t)?'corridor':'room';
+ const target=n=>p.byId.get(n.id)||n;
+ const best=(n,candidates)=>{const t=target(n);return candidates.filter(b=>!used.has(b)).sort((a,b)=>{if(nodes.length===1)return b.w*b.h-a.w*a.h;const cost=q=>{const [x,y]=mid(q);return (x-t.x)**2+(y-t.y)**2;};return cost(a)-cost(b);})[0];};
+ for(const n of nodes){const role=roleOf(n);if(role==='room')continue;const b=best(n,rooms.filter(b=>b.role===role));if(b)assign(n,b);}
+ for(const n of nodes){if(byId.has(n.id))continue;const b=best(n,ordinary);if(!b)throw Error('可用房间不足');assign(n,b);}
+ const out={...p,rooms,doors,byId,connected:true};houseDisplayCache.set(data,out);return out;
+}
+function enginePlan(m){return m.kind==='house'?housePlan(m):atlasPlan(m);}
+
 function backendInk(m,p){
  const box=$('engineStatus'),retry=$('engineRetry');
- if(!['world','city'].includes(m.kind)||!embedded||preview){if(box)box.textContent='本地前端绘制 · 零模型请求';if(retry)retry.hidden=true;return '';}
+ if(!['world','city','house'].includes(m.kind)||!embedded||preview){if(box)box.textContent='本地前端绘制 · 零模型请求';if(retry)retry.hidden=true;return '';}
  if(!backendEnabled){if(box)box.textContent='后端精绘已关闭';if(retry)retry.hidden=true;return '';}
  let item=backendResults.get(p);
  if(!item&&!backendUnavailable.has(m.kind)&&panelVisible){
@@ -356,22 +390,22 @@ function backendInk(m,p){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
   const seed=hash(String(m.seed||m.name)).toString(16);
   const wet=m.nodes.some(n=>/水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t));
-  const url='/api/plugins/purrmap-engine/'+(m.kind==='city'?'city':'relief')+'?seed='+encodeURIComponent(seed)+'&family='+p.family+(m.kind==='city'?'&count='+p.nodes.length:'&wet='+(wet?'1':'0'));
+  const url='/api/plugins/purrmap-engine/'+(m.kind==='world'?'relief':m.kind)+'?seed='+encodeURIComponent(seed)+'&family='+p.family+(m.kind==='world'?'&wet='+(wet?'1':'0'):'&count='+m.nodes.length);
   fetch(url,{credentials:'same-origin',signal:ctl.signal,cache:'no-store'}).then(async response=>{
    if(response.status===404||response.status===401||response.status===403){backendUnavailable.add(m.kind);throw Error('后端未安装、未升级或不可访问');}
    if(!response.ok)throw Error('后端暂不可用');
    const body=await response.text();if(body.length>300000)throw Error('地形资料过大');
-   item.data=(m.kind==='city'?parseCity:parseRelief)(JSON.parse(body));item.status='ready';
+   const data=(m.kind==='house'?parseHouse:m.kind==='city'?parseCity:parseRelief)(JSON.parse(body));if(m.kind==='house')houseDisplay(m,p,data);item.data=data;item.status='ready';
   }).catch(()=>{item.status='failed';}).finally(()=>{
    clearTimeout(timer);
-   if(active()?.kind===m.kind&&atlasPlan(active())===p){
+   if(active()?.kind===m.kind&&enginePlan(active())===p){
     if(panelVisible)render();else needsRender=true;
    }
   });
  }
- if(box)box.textContent=item?.status==='ready'?(item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
+ if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';
- if(item?.status!=='ready'||item.data.terrainVersion===2||item.data.cityVersion===1)return '';
+ if(item?.status!=='ready'||item.data.terrainVersion===2||item.data.cityVersion===1||item.data.houseVersion===1)return '';
  const scale=(a,i)=>Math.round(a[i]*p.W/1000)+' '+Math.round(a[i+1]*p.H/1000);
  const make=a=>{let d='M'+scale(a,0);for(let i=2;i<a.length;i+=2)d+='L'+scale(a,i);return d;};
  const lines=item.data.contours.map((level,i)=>'<path d="'+level.map(make).join(' ')+'" fill="none" stroke="#677859" stroke-width="'+(i%3===0?1.1:.65)+'" opacity="'+(.15+i*.018)+'" stroke-linejoin="round"/>').join('');
@@ -492,7 +526,7 @@ function housePlan(m){
  if(houseCache.has(key))return houseCache.get(key);
  const p=buildHousePlan(m);if(houseCache.size>=6)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
 }
-function displayPosition(m,n){let p=m.kind==='house'?housePlan(m):atlasPlan(m);if(m.kind==='city'&&embedded&&!preview&&backendEnabled){const data=backendResults.get(p)?.data;if(data?.cityVersion===1)p=cityDisplay(p,data);}return p.byId.get(n.id)||n}
+function displayPosition(m,n){let p=enginePlan(m);if(embedded&&!preview&&backendEnabled){const data=backendResults.get(p)?.data;if(m.kind==='city'&&data?.cityVersion===1)p=cityDisplay(p,data);if(m.kind==='house'&&data?.houseVersion===1)p=houseDisplay(m,p,data);}return p.byId.get(n.id)||n}
 
 function houseDetails(b,k,seed){
  const r=rng(seed+'/'+b.key+'/furnish'),x=b.x,y=b.y,w=b.w,h=b.h;
@@ -551,8 +585,8 @@ function houseDetails(b,k,seed){
  return out+'</g>';
 }
 
-function paintHouse(m){
- const p=housePlan(m),seed=m.seed||m.name;
+function paintHouse(m,p=housePlan(m)){
+ const seed=m.seed||m.name;
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
  if(!p.rooms.length)return s;
  // The building is composed of real adjoining floor regions, with no enclosing decorative rectangle.
@@ -608,8 +642,8 @@ function paintHouse(m){
 }
 
 $('engineEnabled').onchange=()=>{backendEnabled=$('engineEnabled').checked;render();};
-$('engineRetry').onclick=()=>{if(!['world','city'].includes(active()?.kind))return;backendUnavailable.delete(active().kind);backendResults.delete(atlasPlan(active()));render();};
-function renderScene(m){if(m.kind==='house'){if($('engineStatus'))$('engineStatus').textContent='宅院 · 本地前端绘制';if($('engineRetry'))$('engineRetry').hidden=true;return paintHouse(m);}const p=atlasPlan(m);if(!p.nodes.length){if($('engineStatus'))$('engineStatus').textContent='等待地点资料 · 无模型请求';if($('engineRetry'))$('engineRetry').hidden=true;return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';}return paintAtlas(m,p);}
+$('engineRetry').onclick=()=>{if(!['world','city','house'].includes(active()?.kind))return;backendUnavailable.delete(active().kind);backendResults.delete(enginePlan(active()));render();};
+function renderScene(m){if(m.kind==='house'){const p=housePlan(m);if(!m.nodes.length){if($('engineStatus'))$('engineStatus').textContent='等待地点资料 · 无模型请求';if($('engineRetry'))$('engineRetry').hidden=true;return paintHouse(m,p);}backendInk(m,p);const data=backendResults.get(p)?.data;return paintHouse(m,embedded&&!preview&&backendEnabled&&data?.houseVersion===1?houseDisplay(m,p,data):p);}const p=atlasPlan(m);if(!p.nodes.length){if($('engineStatus'))$('engineStatus').textContent='等待地点资料 · 无模型请求';if($('engineRetry'))$('engineRetry').hidden=true;return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';}return paintAtlas(m,p);}
 function render(){syncPosition();let m=active();mode=m.kind;const plan=m.kind==='house'?housePlan(m):atlasPlan(m);W=plan.W;H=plan.H;clamp();svg.innerHTML=defs+`<g id="art">${renderScene(m)}${border()}</g>`;$('crumb').textContent=m.name;document.querySelectorAll('[data-map]').forEach(b=>{b.classList.toggle('active',b.dataset.map===mode);b.setAttribute('aria-pressed',b.dataset.map===mode)});apply();detail();renderTrail();if(quickReady)refreshQuick()}
 function detail(){let m=active(),n=m.nodes.find(n=>n.id===selected);if(preview){$('info').textContent=n?n.n+(n.d?' · '+n.d:''):m.name;return;}$('info').innerHTML=n?`<small>${n.id===m.current?'当前所在 · ':''}${esc(typeLabel(n.t))}</small><h2>${esc(n.n)}</h2><p>${esc(n.d)||'尚无地志'}</p>${n.next?'<button id="enter">展开下级舆图 →</button>':''}<button id="setpos">设为人物所在</button><button id="move">调整相对位置</button><button id="remove">移除地点</button>${m.parent?'<button id="back">← 返回上级</button>':''}`:`<small>尚未选取地点</small><h2>${esc(m.name)}</h2><p>可新增地点，或汇入既有地图。宅院的补充房间、门廊及几何布局为本地示意，不新增剧情地点。</p>${m.parent?'<button id="back">← 返回上级</button>':''}`;$('enter')?.addEventListener('click',()=>switchMap(n.next));$('back')?.addEventListener('click',()=>switchMap(m.parent));$('setpos')?.addEventListener('click',setPosition);$('remove')?.addEventListener('click',()=>{if(n.next){note('有下级地图的地点不能直接移除');return}if(!confirm('移除此地点？'))return;m.nodes=m.nodes.filter(x=>x.id!==n.id);m.roads=m.roads.filter(r=>!r.includes(n.id));if(state.position?.map===mapId&&state.position.node===n.id)state.position=null;state.history=state.history.filter(h=>h.map!==mapId||h.node!==n.id);selected=m.nodes[0]?.id||null;save();render()});$('move')?.addEventListener('click',()=>{const v=prompt('输入新座标 x, y（例如 300,200）',`${Math.round(n.x)},${Math.round(n.y)}`);if(v===null)return;const a=v.split(/[,，]/).map(Number);if(a.length!==2||a.some(x=>!Number.isFinite(x))||a[0]<90||a[1]<90||a[0]>4600||a[1]>3400){note('座标无效');return}n.x=a[0];n.y=a[1];resizeMap(m,n);save();render()});for(const id of ['edit','child','link'])$(id).disabled=!n;}
 function switchMap(m){if(!state.maps[m])return;mapId=m;syncPosition();selected=active().current||active().nodes[0]?.id||null;zoom=1;tx=ty=0;render()}

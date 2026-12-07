@@ -151,7 +151,7 @@ function parseArt(raw,data){
  return data;
 }
 function paintedMountain(x,y,k,r,variant){
- const v=Number.isInteger(variant)?variant:Math.floor(r()*4),w=27*k,h=(29+r()*20)*k;
+ const local=rng(String(Math.round(r()*4294967295))+'/mountain-glyph'),v0=Math.floor(local()*4),v=Number.isInteger(variant)?variant:v0,w=27*k,h=(29+local()*20)*k;
  const forms=[[-.92,-.13,-.52,-.39,-.19,-.92,.04,-1,.19,-.72,.39,-.40,.72,-.16,.95,.15],[-.98,.13,-.76,-.30,-.49,-.74,-.27,-.57,.06,-.98,.22,-.69,.51,-.33,.97,.14],[-.97,.14,-.60,-.18,-.25,-.52,.02,-1,.19,-.83,.39,-.51,.61,-.32,.99,.12],[-.98,.15,-.78,-.44,-.55,-.88,-.34,-.71,-.10,-.47,.23,-.95,.46,-.51,.98,.14]];
  const pts=[];for(let i=0;i<forms[v].length;i+=2)pts.push([+(forms[v][i]*w).toFixed(1),+(forms[v][i+1]*h).toFixed(1)]);
  const path='M'+pts.map(q=>q.join(' ')).join('L')+'Z',base=pts[pts.length-1];
@@ -161,7 +161,7 @@ function paintedMountain(x,y,k,r,variant){
  out+='<path d="M'+px+' '+py+'L'+(px-w*.17)+' '+(py+h*.35)+'L'+(px-w*.05)+' '+(py+h*.30)+'Q'+(px+w*.10)+' '+(py+h*.72)+' '+(w*.28)+' '+(h*.07)+'" fill="none" stroke="#e0dfbe" stroke-width="1.05" opacity=".85"/>';
  if(artQuality!=='light'){
   let lines='';const n=artQuality==='fine'?6:3;
-  for(let i=0;i<n;i++){const t=(i+1)/(n+1),a=px+(w*.82-px)*t,b=py+(h*.03-py)*t,dx=w*(.06+r()*.07),dy=h*(.12+r()*.08);lines+='M'+a.toFixed(1)+' '+b.toFixed(1)+'q'+dx.toFixed(1)+' '+dy.toFixed(1)+' '+(dx*1.4).toFixed(1)+' '+(dy*1.8).toFixed(1);}
+  for(let i=0;i<n;i++){const t=(i+1)/(n+1),a=px+(w*.82-px)*t,b=py+(h*.03-py)*t,dx=w*(.06+local()*.07),dy=h*(.12+local()*.08);lines+='M'+a.toFixed(1)+' '+b.toFixed(1)+'q'+dx.toFixed(1)+' '+dy.toFixed(1)+' '+(dx*1.4).toFixed(1)+' '+(dy*1.8).toFixed(1);}
   out+='<path d="'+lines+'" fill="none" stroke="#587058" stroke-width=".65" opacity=".43"/>';
  }
  return out+'</g>';
@@ -455,7 +455,7 @@ function backendInk(m,p){
    if(response.status===404||response.status===401||response.status===403){backendUnavailable.add(m.kind);throw Error('后端未安装、未升级或不可访问');}
    if(!response.ok)throw Error('后端暂不可用');
    const body=await response.text();if(body.length>300000)throw Error('地形资料过大');
-   const data=(m.kind==='house'?parseHouse:m.kind==='city'?parseCity:parseRelief)(JSON.parse(body));parseArt(JSON.parse(body),data);if(m.kind==='house')houseDisplay(m,p,data);item.data=data;item.status='ready';
+   const raw=JSON.parse(body),data=(m.kind==='house'?parseHouse:m.kind==='city'?parseCity:parseRelief)(raw);parseArt(raw,data);if(m.kind==='house')houseDisplay(m,p,data);item.data=data;item.status='ready';
   }).catch(()=>{item.status='failed';}).finally(()=>{
    clearTimeout(timer);
    if(active()?.kind===m.kind&&enginePlan(active())===p){

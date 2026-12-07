@@ -1083,7 +1083,7 @@ function recordLayout(m,before){
 function eligibleEntry(store,side){const m=active(),st=store.get(mapId),e=st?.at(-1);return e&&m&&e.structure===layoutStructure(m)&&JSON.stringify(e[side])===JSON.stringify(layoutSnapshot(m))?e:null;}
 function refreshLayoutControls(){
  const ok=editAllowed()&&!!active()?.nodes.length;$('pmDragMode').disabled=!ok;$('pmUndo').disabled=!ok||!eligibleEntry(layoutUndo,'after');$('pmRedo').disabled=!ok||!eligibleEntry(layoutRedo,'before');$('pmResetLayout').disabled=!ok;
- if(!ok&&dragMode)setDragMode(false);
+ if(dragMode&&(preview||!loaded||!active()?.nodes.length))setDragMode(false);else if(!ok)cancelDragEdit();
 }
 function runLayoutHistory(redo=false){
  if(!editAllowed())return;const m=active(),from=redo?layoutRedo:layoutUndo,to=redo?layoutUndo:layoutRedo,e=eligibleEntry(from,redo?'before':'after');if(!e)return;
@@ -1114,12 +1114,12 @@ function exportSvg(){
  const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent=[...document.querySelectorAll('head style')].map(x=>x.textContent).join('\n');clone.prepend(style);
  return new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml;charset=utf-8'});
 }
-function downloadImage(blob,ext){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=(active().name||'PurrMap').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function downloadImage(blob,ext,name=active().name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=(name||'PurrMap').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('pmExportOpen').onclick=()=>{if(!paintedDisplay)return;$('pmExportStatus').textContent='';$('pmExportDialog').showModal();};$('pmExportClose').onclick=()=>$('pmExportDialog').close();
 $('pmExportSvg').onclick=()=>{try{downloadImage(exportSvg(),'svg');$('pmExportStatus').textContent='已发起 SVG 文件下载。';}catch(e){$('pmExportStatus').textContent=e.message;}};
 $('pmExportPng').onclick=async()=>{const b=$('pmExportPng');if(b.disabled)return;b.disabled=true;let url;try{
- const w=W,h=H,scale=Math.min(3,4096/Math.max(w,h),Math.sqrt(10000000/(w*h)));url=URL.createObjectURL(exportSvg());const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('浏览器无法栅格化 SVG，请导出矢量图'));img.src=url;});
- const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas 不可用');ctx.drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNG 导出失败');downloadImage(blob,'png');$('pmExportStatus').textContent='已发起 '+canvas.width+' × '+canvas.height+' PNG 下载。';canvas.width=canvas.height=1;
+ const w=W,h=H,name=active().name,scale=Math.min(3,4096/Math.max(w,h),Math.sqrt(10000000/(w*h)));url=URL.createObjectURL(exportSvg());const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('浏览器无法栅格化 SVG，请导出矢量图'));img.src=url;});
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas 不可用');ctx.drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNG 导出失败');downloadImage(blob,'png',name);$('pmExportStatus').textContent='已发起 '+canvas.width+' × '+canvas.height+' PNG 下载。';canvas.width=canvas.height=1;
  }catch(e){$('pmExportStatus').textContent=e.message;}finally{if(url)URL.revokeObjectURL(url);b.disabled=false;}};
 
 if(!preview)switchMap(state.root);if(embedded)parent.postMessage({type:'purrmap:ready'},location.origin);
@@ -1208,7 +1208,7 @@ async function quickRun(incremental){
 }
 function redrawCurrent(){
  if(busy||draft||!loaded||savePending||!active().nodes.length)return;
- if(!confirm('本地重新构筑当前地图，保留地点、道路、人物定位与行迹，不消耗 API。继续？'))return;
+ if(!confirm('本地重新构筑当前地图，清除手动布局（可撤销），保留地点、道路、人物定位与行迹，不消耗 API。继续？'))return;
  const m=active(),before=layoutSnapshot(m);nextVariation(m,backendEnabled?backendResults.get(enginePlan(m))?.data:null,Number($('rankBudget').value));m.seed=uid()+':'+(m.kind==='house'?'h':m.kind==='city'?'c':'w')+(((m.kind==='house'?houseFamily(m):atlasFamily(m))+1+Math.floor(rng(uid())()*5))%6);delete m.scene;m.manualLayout=cleanManualLayout(null,m.nodes);recordLayout(m,before);save();switchMap(mapId);
  aiNote('已本地重绘'+(' · '+(m.kind==='house'?houseFamilies[houseFamily(m)]:atlasFamilies[m.kind][atlasFamily(m)]))+'，地点与行迹保留；补充空间为示意。');
 }

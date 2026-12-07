@@ -102,23 +102,83 @@ function relief(seed,family,wet=false){
  return {version:1,terrainVersion:2,contours,hatches:hatches.slice(0,320),rivers:rivers.slice(0,100),lakes:lakes.slice(0,16),forest:forest.slice(0,160),mountains:mountains.slice(0,110)};
 }
 
+
+function cityscape(seed,family,count){
+ let h=2166136261;for(const c of seed+'/city-v3')h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
+ const r=()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296};
+ const n=Math.min(105,Math.max(17,Math.round(15+count*.42))),phase=r()*6.283;
+ // Convex clipped corners, independent of the Voronoi seeds.
+ const rim=[[100+r()*100,50],[810+r()*80,50],[950,120+r()*100],[950,790+r()*90],[810+r()*80,950],[120+r()*90,950],[50,790+r()*90],[50,120+r()*100]];
+ const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+ const inside=(p,poly,margin=0)=>poly.every((v,i)=>{const b=poly[(i+1)%poly.length];return cross(v,b,p)>=margin*Math.hypot(b[0]-v[0],b[1]-v[1])-1e-6;});
+ const sites=[],minDist=420/Math.sqrt(n);
+ // Sample continuous space, not a jittered rectangular lattice; density rules
+ // change the shape of street blocks between the six layout families.
+ for(let tries=0;sites.length<n&&tries<16000;tries++){
+  const x=65+r()*870,y=65+r()*870,u=(x-500)/450,v=(y-500)/450,d=Math.hypot(u,v),theta=Math.atan2(v,u);
+  const bias=[.45+.55*Math.exp(-2*Math.abs(u)),.38+.62*Math.exp(-9*(d-.65)**2),.45+.55*Math.exp(-2*Math.abs(u-v)),.42+.58*Math.cos(u*4+phase)**2*Math.cos(v*4)**2,.4+.6*Math.exp(-3*Math.abs(v-.3*Math.sin(u*3+phase))),.42+.58*Math.cos(theta*3+phase)**2][family];
+  if(r()>bias||!inside([x,y],rim,12)||sites.some(p=>Math.hypot(x-p[0],y-p[1])<minDist))continue;
+  sites.push([x,y]);
+ }
+ if(sites.length!==n)throw Error('city sampling incomplete');
+ // Exact Euclidean Voronoi by convex half-plane clipping. O(n^2), bounded n.
+ const clip=(poly,A,B,C)=>{const out=[];for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],dp=A*p[0]+B*p[1]-C,dq=A*q[0]+B*q[1]-C;
+  if(dp<=1e-7)out.push(p);if((dp<=1e-7)!==(dq<=1e-7)){const t=dp/(dp-dq);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}}
+  return out;
+ };
+ const diagram=()=>sites.map((p,i)=>{let poly=rim.map(p=>p.slice());for(let j=0;j<sites.length&&poly.length;j++){if(i===j)continue;const q=sites[j];poly=clip(poly,2*(q[0]-p[0]),2*(q[1]-p[1]),q[0]**2+q[1]**2-p[0]**2-p[1]**2);}return poly;});
+ const centroid=p=>{let a=0,x=0,y=0;for(let i=0;i<p.length;i++){const v=p[i],w=p[(i+1)%p.length],k=v[0]*w[1]-w[0]*v[1];a+=k;x+=(v[0]+w[0])*k;y+=(v[1]+w[1])*k;}return [x/(3*a),y/(3*a)];};
+ // Partial Lloyd step keeps organic variation instead of regular hexagons.
+ let cells=diagram();for(let i=0;i<n;i++){const c=centroid(cells[i]);sites[i]=[sites[i][0]*.58+c[0]*.42,sites[i][1]*.58+c[1]*.42];}cells=diagram();
+ const round=p=>p.map(Math.round),flat=p=>p.flatMap(round),area=p=>Math.abs(p.reduce((a,v,i)=>{const w=p[(i+1)%p.length];return a+v[0]*w[1]-w[0]*v[1];},0))/2;
+ const blocks=[],roads=[],buildings=[],parks=[],edgeMap=new Map();
+ // Draw a single road on each shared edge; border edges form a walkable ring.
+ for(let i=0;i<n;i++){
+  const poly=cells[i],c=centroid(poly),green=r()<.13,plaza=!green&&r()<.075;
+  const kind=green?1:plaza?2:0;
+  blocks.push({points:flat(poly),kind});
+  if(green||plaza)parks.push([...round(c),kind]);
+  for(let j=0;j<poly.length;j++){
+   const p=poly[j],q=poly[(j+1)%poly.length],len=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len<.01)continue;
+   const P=round(p),Q=round(q);if(P.join(',')===Q.join(','))continue;
+   const key=[P.join(','),Q.join(',')].sort().join('|');
+   if(edgeMap.has(key)){edgeMap.get(key).shared=true;}
+   else{const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,major=family===0?Math.abs(mx-500)<90:family===1?Math.abs(Math.hypot(mx-500,my-500)-290)<65:family===2?Math.abs(mx-my)<100:family===3?Math.abs(mx-500)<65||Math.abs(my-500)<65:family===4?Math.abs(my-500-120*Math.sin(mx*.006+phase))<85:Math.abs(Math.sin(Math.atan2(my-500,mx-500)*3+phase))<.28;
+    edgeMap.set(key,{points:[...P,...Q],width:major?10:6,shared:false});
+   }
+   if(kind||len<24)continue;
+   const ux=(q[0]-p[0])/len,uy=(q[1]-p[1])/len,angle=Math.atan2(uy,ux)*180/Math.PI,step=Math.max(15,Math.min(26,Math.sqrt(area(poly))*.18));
+   for(let t=step*.75;t<len-step*.5;t+=step){
+    if(buildings.length>=520)break;
+    const w=Math.round(9+r()*8),h=Math.round(7+r()*6),off=11+h/2+r()*4,x=p[0]+ux*t-uy*off,y=p[1]+uy*t+ux*off,rad=Math.hypot(w,h)/2+1.6;
+    if(!inside([x,y],poly,rad)||buildings.some(b=>Math.hypot(x-b[0],y-b[1])<rad+Math.hypot(b[2],b[3])/2+1.6))continue;
+    buildings.push([Math.round(x),Math.round(y),w,h,Math.round(angle),Math.floor(r()*4)]);
+   }
+  }
+ }
+ for(const e of edgeMap.values())roads.push({points:e.points,width:e.shared?e.width:8,outer:!e.shared});
+ return {version:1,cityVersion:1,rim:flat(rim),blocks,roads,buildings,parks};
+}
+
 export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local procedural relief; no AI or external requests.'};
 const cache=new Map();let job=null;let stopped=false;
-if(!isMainThread){parentPort.postMessage(relief(workerData.seed,workerData.family,workerData.wet));}
+if(!isMainThread){parentPort.postMessage(workerData.kind==='city'?cityscape(workerData.seed,workerData.family,workerData.count):relief(workerData.seed,workerData.family,workerData.wet));}
 export async function init(router){
  stopped=false;
- router.get('/status',(_req,res)=>res.json({version:'0.2.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation'],active:!!job}));
- router.get('/relief',async(req,res)=>{
+ router.get('/status',(_req,res)=>res.json({version:'0.3.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi'],active:!!job}));
+ const handle=kind=>async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.
   if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'same-origin only'});
   const seed=req.query.seed,family=Number(req.query.family);
   if(typeof seed!=='string'||!/^[a-zA-Z0-9:_-]{1,80}$/.test(seed)||typeof req.query.family!=='string'||! /^[0-5]$/.test(req.query.family)||!Number.isInteger(family))return res.status(400).json({error:'invalid seed or family'});
   if(req.query.wet!==undefined&&req.query.wet!=='0'&&req.query.wet!=='1')return res.status(400).json({error:'invalid wet flag'});
-  const wet=req.query.wet==='1',k=seed+':'+family+':'+Number(wet);
+  const count=kind==='city'?Number(req.query.count):0;
+  if(kind==='city'&&(typeof req.query.count!=='string'||!/^\d{1,3}$/.test(req.query.count)||count<1||count>200))return res.status(400).json({error:'invalid place count'});
+  const wet=req.query.wet==='1',k=kind+':'+seed+':'+family+':'+(kind==='city'?count:Number(wet));
   if(cache.has(k)){const v=cache.get(k);cache.delete(k);cache.set(k,v);return res.json(v);}
   if(job||stopped)return res.status(503).json({error:'engine busy'});
   try{
-   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
+   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
    job=worker;
    const result=await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error('terrain timeout')),7000);
@@ -130,7 +190,8 @@ export async function init(router){
    cache.set(k,result);while(cache.size>8)cache.delete(cache.keys().next().value);res.json(result);
   }catch(e){console.warn('[PurrMap Engine]',e.message);if(!res.headersSent)res.status(503).json({error:'terrain unavailable'});}
   finally{const w=job;if(w)await w.terminate().catch(()=>{});if(job===w)job=null;}
- });
- console.log('[PurrMap Engine] local relief ready');
+ };
+ router.get('/relief',handle('world'));router.get('/city',handle('city'));
+ console.log('[PurrMap Engine] local terrain and city ready');
 }
 export async function exit(){stopped=true;cache.clear();if(job)await job.terminate().catch(()=>{});}

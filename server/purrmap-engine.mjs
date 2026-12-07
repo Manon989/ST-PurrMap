@@ -103,7 +103,7 @@ function relief(seed,family,wet=false){
   const moisture=.28+.23*Math.sin(x*.09+y*.15+phase)+Math.min(.35,Math.log1p(accum[id])*.065);
   if(!lakeMask[id]&&!stream[id]&&v>.065&&v<.44&&slope<.11&&moisture>.35&&rand()<moisture*.55&&separated(forest,cx,cy,34))forest.push([cx,cy,Math.round(35+moisture*45)]);
  }
- return {version:1,terrainVersion:2,contours,hatches:hatches.slice(0,320),rivers:rivers.slice(0,100),lakes:lakes.slice(0,16),forest:forest.slice(0,160),mountains:mountains.slice(0,110)};
+ return {version:1,terrainVersion:2,heightfield:{cols:N,rows:M,scale:1000,values:Array.from(field,v=>Math.round(Math.max(0,Math.min(4.095,v))*1000))},contours,hatches:hatches.slice(0,320),rivers:rivers.slice(0,100),lakes:lakes.slice(0,16),forest:forest.slice(0,160),mountains:mountains.slice(0,110)};
 }
 
 
@@ -284,7 +284,7 @@ function selectGeometry(kind,seed,family,count,wet,history=[],budget=3){
 }
 
 
-const CACHE_SCHEMA=1,CACHE_REV='geometry-v0.6.0',MEM_LIMIT=8,DISK_LIMIT=32,BYTE_LIMIT=1500000,ENTRY_LIMIT=150000;
+const CACHE_SCHEMA=1,CACHE_REV='geometry-v0.6.0-heightfield1',MEM_LIMIT=8,DISK_LIMIT=32,BYTE_LIMIT=1500000,ENTRY_LIMIT=150000;
 function makeCacheStore(fs,filename){
  const memory=new Map(),disk=new Map();let diskReady=false,error=false,bytes=0;
  const touch=(map,k,v,limit)=>{map.delete(k);map.set(k,v);while(map.size>limit)map.delete(map.keys().next().value);};
@@ -328,7 +328,7 @@ if(!isMainThread){const {kind,seed,family,count,wet,history,budget}=workerData;p
 export async function init(router){
  stopped=false;await cache.load();
  const sameOrigin=req=>req.get('sec-fetch-site')!=='cross-site';
- const status=()=>({version:'0.7.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1','persistent-cache-v1','single-flight'],active:!!pending||clearing,...cache.stats(),...metrics});
+ const status=()=>({version:'0.8.0',protocol:1,features:['relief','terrain-v2','heightfield-v1','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1','persistent-cache-v1','single-flight'],active:!!pending||clearing,...cache.stats(),...metrics});
  router.get('/status',(req,res)=>{if(!sameOrigin(req))return res.status(403).json({error:'same-origin only'});res.set('Cache-Control','no-store');return res.json(status());});
  router.post('/cache/clear',async(req,res)=>{
   // Custom header and same-origin checks complement SillyTavern's own CSRF middleware.

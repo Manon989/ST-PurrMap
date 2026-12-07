@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.1.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.2.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -214,55 +214,100 @@ function paintNaturalCity(m,p,data){
 
 
 /* Continuous relief, painted from the same elevation surface as drainage. */
-function terrainPainter(field,W,H,quality,seed){
+
+/* Illustrated mountain ranges. The elevation grid controls where the ridges grow;
+   all relief faces are generated paths, not a heat map or repeated stock glyphs. */
+function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[]){
  const {cols,rows,values,scale}=field,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const at=(x,y)=>values[clamp(y,0,rows-1)*cols+clamp(x,0,cols-1)]/scale;
- // Smooth interpolation of the original sampled surface; no new random peaks.
- const sample=(x,y)=>{
-  x=clamp(x,0,1)*(cols-1);y=clamp(y,0,1)*(rows-1);
-  const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;
-  return (at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v;
- };
- const grad=(x,y)=>{const dx=1/(cols-1),dy=1/(rows-1);return [(sample(x+dx,y)-sample(x-dx,y))/(2*dx),(sample(x,y+dy)-sample(x,y-dy))/(2*dy)];};
- const stops=[[235,225,200],[217,219,186],[174,190,153],[127,157,126],[91,127,107],[72,103,91]];
- const rgb=(h,l)=>{
-  const t=clamp(h/1.05,0,1)*(stops.length-1),i=Math.min(stops.length-2,Math.floor(t)),v=t-i;
-  const c=stops[i].map((n,k)=>n*(1-v)+stops[i+1][k]*v);
-  const strength=clamp(h/.23,0,1),shade=(l-.5)*strength;
-  return '#'+c.map((v,k)=>Math.round(clamp(v+(shade>0?(255-v)*shade*.8:v*shade*.72),0,255)).toString(16).padStart(2,'0')).join('');
- };
- const nx=quality==='light'?60:quality==='fine'?120:90,ny=Math.round(nx*.75),groups=new Map(),dx=1000/nx,dy=1000/ny;
- const tone=(x,y)=>{
-  const h=sample(x,y),[gx,gy]=grad(x,y),sx=gx*.18,sy=gy*.18;
-  // Light from the northwest, with ambient fill to retain mineral pigments.
-  const light=clamp((.78+sx*.48+sy*.40)/Math.hypot(sx,sy,1),-.30,1);
-  const level=Math.round(clamp(h/1.05,0,1)*18)/18*1.05;
-  return rgb(level,Math.round(clamp((light+.30)/1.30,0,1)*14)/14);
- };
- const n=v=>Math.round(v*10)/10;
- for(let j=0;j<ny;j++){
-  let start=0,color=tone(.5/nx,(j+.5)/ny);
-  for(let i=1;i<=nx;i++){const next=i<nx?tone((i+.5)/nx,(j+.5)/ny):null;if(next===color)continue;
-   const x=n(start*dx),y=n(j*dy),w=n(i*dx)-x,h=n((j+1)*dy)-y;
-   if(!groups.has(color))groups.set(color,[]);
-   groups.get(color).push('M'+x+' '+y+'h'+n(w)+'v'+n(h)+'h'+n(-w)+'Z');start=i;color=next;
+ const sample=(x,y)=>{x=clamp(x,0,1)*(cols-1);y=clamp(y,0,1)*(rows-1);const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;return (at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v;};
+ const r=rng(seed+'/ridge-ink-v2'),fmt=v=>Math.round(v*10)/10,pt=(x,y)=>fmt(x)+' '+fmt(y);
+ const span=Math.min(W/800,H/600),maxH=Math.max(...values)/scale,threshold=Math.max(.17,Math.min(.29,maxH*.29));
+ // Ridge-enhancing, deterministic noise on the art surface only: the drainage
+ // network, candidate scores and source elevations remain untouched.
+ const phases=Array.from({length:5},()=>r()*Math.PI*2);
+ const rough=(x,y)=>{let v=0;for(let i=0;i<5;i++){const f=11*Math.pow(1.83,i),a=phases[i];v+=(1-Math.abs(Math.sin((x*Math.cos(a)+y*Math.sin(a))*f+a)))*(.065/Math.pow(1.72,i));}return sample(x,y)+v*Math.min(1,sample(x,y)/.30);};
+ const water=[];
+ for(const e of rivers)for(let i=0;i<e.points.length;i+=4)water.push([e.points[i]*W/1000,e.points[i+1]*H/1000]);
+ const polys=lakes.map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
+ const inLake=(x,y)=>polys.some(p=>{let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;});
+ const clear=(x,y)=>!nodes.some(n=>Math.hypot(n.x-x,n.y-y)<24*span)&&!water.some(p=>Math.hypot(p[0]-x,p[1]-y)<11*span)&&!inLake(x,y);
+ const candidates=[];
+ // Directional curvature highlights crests (not all high points equally).
+ for(let j=3;j<rows-3;j+=2)for(let i=3;i<cols-3;i+=2){
+  const x=i/(cols-1),y=j/(rows-1),h=sample(x,y);if(h<threshold)continue;
+  const a=rough(x,y),dx=2/(cols-1),dy=2/(rows-1),ridge=Math.max(0,a-(rough(x-dx,y)+rough(x+dx,y))/2,a-(rough(x,y-dy)+rough(x,y+dy))/2,a-(rough(x-dx,y-dy)+rough(x+dx,y+dy))/2);
+  const px=x*W,py=y*H;if(!clear(px,py))continue;
+  candidates.push({x:px,y:py,h,score:h*.40+ridge*2.8+r()*.12});
+ }
+ candidates.sort((a,b)=>b.score-a.score);
+ const max=quality==='light'?32:quality==='fine'?72:52,spacing=(quality==='light'?32:quality==='fine'?24:28)*span,peaks=[];
+ for(const a of candidates){if(peaks.length>=max)break;if(peaks.every(b=>Math.hypot(a.x-b.x,a.y-b.y)>=spacing))peaks.push(a);}
+ // A small graph of real neighboring crest samples. Edges cross elevated
+ // terrain and never jump an unrelated lowland; paths are bounded and acyclic.
+ const edges=[];for(let i=0;i<peaks.length;i++)for(let j=i+1;j<peaks.length;j++){
+  const a=peaks[i],b=peaks[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(d>spacing*2.65||Math.abs(a.x-b.x)<spacing*.38)continue;
+  let low=Infinity,ok=true;for(const t of [.25,.5,.75]){const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;low=Math.min(low,sample(x/W,y/H));if(!clear(x,y))ok=false;}
+  if(ok&&low>=threshold*.78)edges.push({i,j,d,weight:d/(.6+low)});
+ }
+ edges.sort((a,b)=>a.weight-b.weight);
+ const parent=peaks.map((_,i)=>i),root=i=>{while(parent[i]!==i)i=parent[i];return i;},adj=peaks.map(()=>[]);
+ for(const e of edges){const {i,j}=e;if(adj[i].length>=2||adj[j].length>=2||root(i)===root(j))continue;
+  // Keep each chain horizontally monotone to make a simple, non-crossing silhouette.
+  const side=(a,b)=>Math.sign(peaks[b].x-peaks[a].x);
+  if(adj[i].some(k=>side(i,k)===side(i,j))||adj[j].some(k=>side(j,k)===side(j,i)))continue;
+  parent[root(i)]=root(j);adj[i].push(j);adj[j].push(i);
+ }
+ const chains=[],seen=new Set();
+ for(let i=0;i<peaks.length;i++){if(seen.has(i)||adj[i].length>1)continue;let path=[],k=i,prev=-1;
+  while(k!==undefined&&!seen.has(k)){seen.add(k);path.push(peaks[k]);const next=adj[k].find(v=>v!==prev);prev=k;k=next;}
+  if(path.length)chains.push(path.sort((a,b)=>a.x-b.x));
+ }
+ // Splitting very long chains preserves irregular depth ordering.
+ const ranges=[];for(const c of chains)for(let i=0;i<c.length;i+=6)ranges.push(c.slice(i,i+6));
+ ranges.sort((a,b)=>a.reduce((s,p)=>s+p.y,0)/a.length-b.reduce((s,p)=>s+p.y,0)/b.length);
+ let out='';
+ const curve=(points)=>{let d='M'+pt(...points[0]);for(let i=1;i<points.length-1;i++){const a=points[i],b=points[i+1];d+='Q'+pt(...a)+' '+pt((a[0]+b[0])/2,(a[1]+b[1])/2);}return d+'L'+pt(...points.at(-1));};
+ for(const chain of ranges){
+  const local=rng(seed+'/range/'+chain.map(p=>Math.round(p.x)+':'+Math.round(p.y)).join('/'));
+  const mean=chain.reduce((s,p)=>s+p.y,0)/chain.length,far=mean/H<.45;
+  const faces=chain.map(a=>{const h=(25+Math.min(1.3,a.h)*39+local()*13)*span,w=(21+Math.min(1.3,a.h)*12+local()*10)*span;
+   return {...a,w,hh:h,topX:a.x+(local()-.5)*w*.48,topY:a.y-h,footY:a.y+(5+local()*8)*span};
+  });
+  // Back slope: a single connected outline with distinct sharp summits.
+  const first=faces[0],last=faces.at(-1),outline=[[first.x-first.w,first.footY]];
+  for(let i=0;i<faces.length;i++){const a=faces[i],b=faces[i+1];outline.push([a.topX-a.w*.67,a.topY+a.hh*.62],[a.topX-a.w*.36,a.topY+a.hh*.30],[a.topX-a.w*.15,a.topY+a.hh*.12],[a.topX,a.topY],[a.topX+a.w*.17,a.topY+a.hh*.26],[a.topX+a.w*.42,a.topY+a.hh*.50]);
+   if(b){const gap=b.topX-a.topX; // clamp intermediate vertices to monotone x
+    outline.push([a.topX+gap*.52,Math.min(a.footY,b.footY)-(Math.min(a.hh,b.hh)*(.19+local()*.18))]);}
   }
+  outline.push([last.x+last.w,last.footY]);
+  // Enforce monotone x (individual steep peaks retain corners).
+  for(let i=1;i<outline.length;i++)outline[i][0]=Math.max(outline[i][0],outline[i-1][0]+.15);
+  // Draw as individually overlapping faces, joined by a shared ridge silhouette.
+  // The silhouette closes with a rolling foothill instead of a flat triangle base.
+  const base=faces.slice().reverse().map(a=>[a.x,a.footY+6*span]);
+  const silhouette='M'+outline.map(a=>pt(...a)).join('L')+'Q'+pt(last.x+last.w*.45,last.footY+12*span)+' '+pt(...base[0])+base.slice(1).map(a=>'L'+pt(...a)).join('')+'Q'+pt(first.x-first.w*.55,first.footY+12*span)+' '+pt(...outline[0])+'Z';
+  out+='<g class="pm-ink-range"><path d="'+silhouette+'" fill="'+(far?'#b6c4a0':'#9ab58e')+'" stroke="'+(far?'#7b927a':'#536e59')+'" stroke-width="'+fmt(1.05*span)+'" stroke-linejoin="round"/>';
+  // Each face has a sharply outlined crest, a mineral-colored sunlit slope,
+  // a shaded ravine and curved rock folds, all varied by its own seed.
+  for(const a of [...faces].sort((a,b)=>a.y-b.y)){
+   const {topX:x,topY:y,w,hh:h,footY:fy}=a,fx=a.x,rr=local(),left=[fx-w*.80,fy],right=[fx+w*.78,fy],mid=[x+w*(.10+rr*.14),y+h*.47],toe=[fx+w*.08,fy+3*span];
+   const leftEdge=[[x-w*.18,y+h*.19],[x-w*.38,y+h*.37],[x-w*.45,y+h*.52]];
+   const rightEdge=[[x+w*.15,y+h*.25],[x+w*.39,y+h*.44],[x+w*.45,y+h*.64]];
+   const profile='M'+pt(x,y)+leftEdge.map(a=>'L'+pt(...a)).join('')+'Q'+pt(fx-w*.64,y+h*.84)+' '+pt(...left)+'Q'+pt(fx,fy+10*span)+' '+pt(...right)+rightEdge.slice().reverse().map(a=>'L'+pt(...a)).join('')+'Z';
+   out+='<path d="'+profile+'" fill="'+(far?'#c5cba4':'#b3c498')+'" stroke="#607c63" stroke-opacity="'+(far?.65:.94)+'" stroke-width="'+fmt(.9*span)+'" stroke-linejoin="round"/>';
+   const shade='M'+pt(x,y)+'L'+pt(...rightEdge[0])+'L'+pt(...rightEdge[1])+'L'+pt(...rightEdge[2])+'L'+pt(...right)+'Q'+pt(fx+w*.45,fy+5*span)+' '+pt(...toe)+'Q'+pt(x+w*.24,y+h*.76)+' '+pt(...mid)+'L'+pt(x+w*.07,y+h*.22)+'Z';
+   out+='<path d="'+shade+'" fill="'+(far?'#819f88':'#547e6a')+'" fill-opacity="'+(far?.78:.91)+'"/>';
+   out+='<path d="'+curve([[x,y],[x-w*.12,y+h*.24],[x+w*.04,y+h*.37],mid,[fx+w*.15,y+h*.72],toe])+'" stroke="#e0ddae" stroke-width="'+fmt(1.45*span)+'" fill="none" stroke-linecap="round"/>';
+   const ink=[],highlight=[],folds=quality==='light'?2:quality==='fine'?6:4;
+   for(let i=0;i<folds;i++){const t=(i+1)/(folds+1),a1=[x-w*.15-w*.24*t,y+h*(.25+.30*t)],a2=[fx-w*(.17+.39*t),y+h*(.63+.12*t)],a3=[fx-w*(.35+.35*t),fy-2*span-local()*6*span];ink.push(curve([a1,[a1[0]+w*.035,a1[1]+h*.13],a2,a3]));
+    const b1=[x+w*(.08+.27*t),y+h*(.30+.23*t)],b2=[fx+w*(.23+.36*t),y+h*(.68+.1*t)],b3=[fx+w*(.36+.33*t),fy-2*span];highlight.push(curve([b1,[b1[0]-w*.035,b1[1]+h*.15],b2,b3]));}
+   out+='<path d="'+ink.join('')+'" stroke="#60785b" stroke-width="'+fmt(.9*span)+'" stroke-opacity=".75" fill="none" stroke-linecap="round"/><path d="'+highlight.join('')+'" stroke="#b2c3a0" stroke-width="'+fmt(.75*span)+'" stroke-opacity=".74" fill="none" stroke-linecap="round"/>';
+  }
+  out+='</g>';
  }
- const mesh=[...groups].map(([c,p])=>'<path d="'+p.join('')+'" fill="'+c+'" stroke="'+c+'" stroke-width=".45"/>').join('');
- // Local curved brush strokes track downhill gradients, rather than repeating mountain icons.
- const r=rng(seed+'/continuous-brush'),strokes=[[],[],[]],step=quality==='light'?3:quality==='fine'?2:3,limit=quality==='light'?110:quality==='fine'?400:240;
- let count=0;
- for(let j=2;j<rows-2&&count<limit;j+=step)for(let i=2;i<cols-2&&count<limit;i+=step){
-  const x=(i+(r()-.5)*1.6)/(cols-1),y=(j+(r()-.5)*1.6)/(rows-1),h=sample(x,y),[gx,gy]=grad(x,y),mag=Math.hypot(gx,gy);
-  if(h<.22||mag<.85||r()>.76)continue;
-  const len=clamp(.012+mag*.004,.014,.037)*(quality==='light'?.8:1),ux=-gx/mag,uy=-gy/mag;
-  const mx=clamp(x+ux*len*.5,0,1),my=clamp(y+uy*len*.5,0,1),[ax,ay]=grad(mx,my),am=Math.hypot(ax,ay)||1;
-  const ex=clamp(mx-ax/am*len*.5,0,1),ey=clamp(my-ay/am*len*.5,0,1);
-  const bend=(r()-.5)*.006;
-  strokes[h>.65?2:mag>3?1:0].push('M'+n(x*1000)+' '+n(y*1000)+'Q'+n((mx+uy*bend)*1000)+' '+n((my-ux*bend)*1000)+' '+n(ex*1000)+' '+n(ey*1000));count++;
- }
- const brush=strokes.map((a,i)=>'<path d="'+a.join('')+'" fill="none" stroke="'+['#758b6c','#627e69','#4e7162'][i]+'" stroke-width="'+[.8,1,1.1][i]+'" stroke-opacity="'+[.20,.28,.34][i]+'" stroke-linecap="round"/>').join('');
- return '<g transform="scale('+W/1000+' '+H/1000+')">'+mesh+brush+'</g>';
+ return out;
 }
 
 function paintTerrain(m,p,data){
@@ -273,11 +318,7 @@ function paintTerrain(m,p,data){
  // Closed contour bands use the same field as slope strokes, mountains and waterways.
  let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
  if(data.heightfield){
-  s+=terrainPainter(data.heightfield,W,H,getQuality(),seed);
-  // Subtle smooth contour lines give the shaded surface an engraved finish.
-  const smooth=a=>{const pts=[];for(let i=0;i<a.length;i+=2)pts.push(xy(a,i));if(pts.length<3)return path(a);
-   let d='M'+pts[0].join(' ');for(let i=1;i<pts.length-1;i++){const q=pts[i],r=pts[i+1];d+='Q'+q.join(' ')+' '+((q[0]+r[0])/2).toFixed(1)+' '+((q[1]+r[1])/2).toFixed(1);}return d+'L'+pts.at(-1).join(' ');};
-  if(getQuality()!=='light')for(let i=0;i<data.contours.length;i++)s+='<path d="'+data.contours[i].map(smooth).join(' ')+'" fill="none" stroke="#617b65" stroke-width=".65" opacity="'+(.11+i*.012)+'" stroke-linecap="round"/>';
+  s+='<g class="pm-illustrated-relief">'+terrainPainter(data.heightfield,W,H,getQuality(),seed,p.nodes,data.rivers,data.lakes)+'</g>';
  }else{
  const land=atlasBlob(W/2,H/2,W*.48,H*.46,r,36);
  s+=atlasPolygon(land,'#e6e1c6','#b0a78a',.8);

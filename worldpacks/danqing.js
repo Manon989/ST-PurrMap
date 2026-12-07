@@ -85,7 +85,11 @@ function miniature(kind,seed){
  const boat=(x,y)=>'<g transform="translate('+x+' '+y+')"><path d="M-8 0H9L5 4H-5Z" fill="#a38966" stroke="#7b6c51" stroke-width=".7"/><path d="M0 0V-10L5 -1Z" fill="#eee1bf" stroke="#9a8a6c" stroke-width=".55"/></g>';
  let out='<ellipse cx="0" cy="12" rx="27" ry="5" fill="#a89d78" opacity=".16"/>';
  if(kind==='capital'||kind==='prefecture'){
-  const big=kind==='capital';out+=house(-15,-7,11,12)+house(15,-7,11,12)+house(0,-12,big?23:18,big?18:15,1)+house(-9,3,11,9,2)+house(11,2,12,10)+fence(big?54:46,13)+house(0,0,big?17:14,12,1);
+  const big=kind==='capital',form=Math.floor(r()*3),w=big?54:46;
+  if(form===0)out+=house(-15,-7,11,12)+house(15,-7,11,12)+house(0,-12,big?23:18,big?18:15,1)+house(-9,3,11,9,2)+house(11,2,12,10);
+  else if(form===1)out+=house(-17,-5,11,13)+house(0,-12,19,16,2)+house(16,-4,13,11)+house(-12,4,13,10)+house(12,4,10,8);
+  else out+=house(-12,-11,16,15,1)+house(12,-10,15,14,1)+house(-18,3,9,8)+house(17,3,10,8)+house(0,-4,16,13);
+  out+=fence(w,12+Math.floor(r()*3))+house(0,0,big?17:14,12,1);
  }else if(kind==='town'||kind==='village'||kind==='post'){
   const num=kind==='town'?5:kind==='village'?3+Math.floor(r()*2):2,bs=[];
   for(let i=0;i<num;i++)bs.push({x:(i-(num-1)/2)*10+(r()-.5)*4,y:(r()-.5)*12,w:9+r()*6,h:7+r()*7});

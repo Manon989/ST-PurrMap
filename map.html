@@ -1147,6 +1147,7 @@ function restoreVectorScenery(){
  if(rasterCanvas.width!==1||rasterCanvas.height!==1){rasterCanvas.width=1;rasterCanvas.height=1;}
 }
 function cancelRasterJob(){if(rasterJob){const j=rasterJob;rasterJob=null;j.cancel();}}
+function releaseRaster(){if(rasterCache){rasterCache.image.width=1;rasterCache.image.height=1;rasterCache=null;}}
 function drawSceneryCanvas(){
  if(rasterDead||!layerPrefs.scenery||!panelVisible||!rasterMatches(pendingScenery,W,H)){rasterCanvas.hidden=true;return false;}
  const rect=svg.getBoundingClientRect();if(rect.width<=0||rect.height<=0){rasterCanvas.hidden=true;return false;}
@@ -1158,13 +1159,13 @@ function drawSceneryCanvas(){
    ctx.setTransform(sx,0,0,sy,0,0);ctx.clearRect(0,0,rect.width,rect.height);ctx.imageSmoothingEnabled=true;
    ctx.drawImage(rasterCache.image,m.left-rect.left-tx/m.unit,m.top-rect.top-ty/m.unit,W/m.unit,H/m.unit);lastCanvasView=k;
   }
-  rasterCanvas.hidden=false;return true;
- }catch(e){rasterDead=true;rasterCache=null;restoreVectorScenery();rendererNote('纯 SVG · Canvas 不可用，已自动回退');return false;}
+  rasterCanvas.hidden=false;const g=svg.querySelector('.pm-scenery');if(g?.hasChildNodes())g.replaceChildren();return true;
+ }catch(e){rasterDead=true;releaseRaster();restoreVectorScenery();rendererNote('纯 SVG · Canvas 不可用，已自动回退');return false;}
 }
 function syncSceneryRaster(){
  const source=pendingScenery,w=W,h=H,kind=active()?.kind;
  if(rasterDead||!source||!rasterWanted(kind,renderMode,source.length,preview)){
-  cancelRasterJob();rasterCache=null;restoreVectorScenery();rendererNote('纯 SVG · '+(kind==='house'?'宅院结构与交互':rasterDead?'兼容回退':'矢量渲染'));return;
+  cancelRasterJob();releaseRaster();restoreVectorScenery();rendererNote('纯 SVG · '+(kind==='house'?'宅院结构与交互':rasterDead?'兼容回退':'矢量渲染'));return;
  }
  if(rasterMatches(source,w,h)){
   if(layerPrefs.scenery&&panelVisible){if(drawSceneryCanvas()){svg.querySelector('.pm-scenery')?.replaceChildren();rendererNote('混合渲染 · '+rasterCache.removed+' 个装饰节点已缓存 · '+rasterCache.rw+' × '+rasterCache.rh);}}
@@ -1172,9 +1173,9 @@ function syncSceneryRaster(){
   return;
  }
  if(rasterJob?.source===source&&rasterJob.w===w&&rasterJob.h===h)return;
- cancelRasterJob();rasterCache=null;restoreVectorScenery();
+ cancelRasterJob();releaseRaster();restoreVectorScenery();
  if(rasterFailure?.source===source&&rasterFailure.w===w&&rasterFailure.h===h){rendererNote('纯 SVG · 位图转换失败，已回退');return;}
- if(!panelVisible||!layerPrefs.scenery)return;
+ if(!panelVisible||!layerPrefs.scenery){rendererNote('纯 SVG · 底图隐藏，暂不创建位图');return;}
  const g=svg.querySelector('.pm-scenery');if(!g)return;
  const dim=rasterDimensions(w,h),removed=g.querySelectorAll('*').length,started=performance.now(),img=new Image();
  const markup='<svg xmlns="http://www.w3.org/2000/svg" width="'+dim.w+'" height="'+dim.h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'+artTone(defs)+source+'</svg>';
@@ -1186,8 +1187,11 @@ function syncSceneryRaster(){
   url=URL.createObjectURL(new Blob([markup],{type:'image/svg+xml;charset=utf-8'}));rasterJob=job;
   img.onload=()=>{
    if(rasterJob!==job||pendingScenery!==source||W!==w||H!==h){finish();return;}
-   rasterJob=null;rasterCache={source,w,h,image:img,rw:dim.w,rh:dim.h,removed,ms:Math.round(performance.now()-started)};finish();lastCanvasView='';
-   if(drawSceneryCanvas()||!layerPrefs.scenery){svg.querySelector('.pm-scenery')?.replaceChildren();rendererNote('混合渲染 · '+removed+' 个装饰节点已缓存 · '+dim.w+' × '+dim.h+' · 转换 '+rasterCache.ms+' ms');}
+   // Materialize actual pixels once. Do not keep a vector Image that a browser may rerasterize on each pan.
+   let bitmap;try{bitmap=document.createElement('canvas');bitmap.width=dim.w;bitmap.height=dim.h;const ctx=bitmap.getContext('2d');if(!ctx)throw Error('bitmap unavailable');ctx.drawImage(img,0,0,dim.w,dim.h);}
+   catch(e){if(bitmap)bitmap.width=bitmap.height=1;fail();return;}
+   rasterJob=null;rasterCache={source,w,h,image:bitmap,rw:dim.w,rh:dim.h,removed,ms:Math.round(performance.now()-started)};finish();img.src='';lastCanvasView='';
+   if(drawSceneryCanvas()||!layerPrefs.scenery){if(rasterCache){svg.querySelector('.pm-scenery')?.replaceChildren();rendererNote('混合渲染 · '+removed+' 个装饰节点已缓存 · '+dim.w+' × '+dim.h+' · 转换 '+rasterCache.ms+' ms');}}
   };
   img.onerror=fail;timer=setTimeout(fail,5000);rendererNote('正在缓存静态底图 · SVG 仍可用');img.src=url;
  }catch{fail();}
@@ -1196,7 +1200,7 @@ $('pmRenderMode').value=renderMode;
 $('pmRenderMode').onchange=()=>{const v=$('pmRenderMode').value;if(!['auto','vector','hybrid'].includes(v))return;renderMode=v;rasterFailure=null;rasterDead=false;try{localStorage.setItem('purrmap.art.renderMode',v);}catch{}syncSceneryRaster();apply();};
 if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>apply());observer.observe(vp);}
 window.addEventListener('resize',apply);
-window.addEventListener('pagehide',()=>{cancelRasterJob();rasterCache=null;rasterCanvas.width=rasterCanvas.height=1;},{once:true});
+window.addEventListener('pagehide',()=>{cancelRasterJob();releaseRaster();rasterCanvas.width=rasterCanvas.height=1;},{once:true});
 
 if(!preview)switchMap(state.root);if(embedded)parent.postMessage({type:'purrmap:ready'},location.origin);
 // Geography extraction: staged, validated, atomic additions. Existing coordinates never move.

@@ -234,12 +234,57 @@ function artProfile(kind,data,seed){
  return {...data,artVersion:1,art:profile};
 }
 
+
+function rankGeometry(kind,data){
+ const hist=Array(16).fill(0),detail=Array(16).fill(0),cell=(x,y)=>Math.min(3,Math.max(0,Math.floor(x*4/1001)))+4*Math.min(3,Math.max(0,Math.floor(y*4/1001)));
+ let quality=0;
+ const coverage=a=>a.filter(v=>v>0).length/16;
+ const balance=a=>{const sum=a.reduce((x,y)=>x+y,0)||1;let dx=0,dy=0;for(let i=0;i<16;i++){dx+=(i%4-1.5)*a[i]/sum;dy+=(Math.floor(i/4)-1.5)*a[i]/sum;}return 1-Math.min(1,Math.hypot(dx,dy)/2.12);};
+ const cap=x=>Math.max(0,Math.min(1,x));
+ if(kind==='world'){
+  for(const [x,y,v] of data.mountains)hist[cell(x,y)]+=v/100;
+  for(const [x,y,v] of data.forest)detail[cell(x,y)]+=v/100;
+  for(const r of data.rivers)for(let i=0;i<r.points.length;i+=8)detail[cell(r.points[i],r.points[i+1])]+=.4;
+  quality=100*(.30*balance(hist)+.20*coverage(hist)+.20*coverage(detail)+.15*cap(data.contours.filter(a=>a.length).length/6)+.15*cap(data.mountains.length/35));
+ }else if(kind==='city'){
+  for(const b of data.buildings)hist[cell(b[0],b[1])]++;
+  for(const [x,y,k] of data.parks)detail[cell(x,y)]+=k===1?2:1;
+  for(const e of data.roads)if(e.width>=9)detail[cell((e.points[0]+e.points[2])/2,(e.points[1]+e.points[3])/2)]+=.6;
+  const areas=data.blocks.map(b=>Math.abs(b.points.reduce((s,v,i)=>i%2?s:s+v*b.points[(i+3)%b.points.length]-b.points[i+1]*b.points[(i+2)%b.points.length],0))/2),mean=areas.reduce((a,b)=>a+b,0)/areas.length;
+  const varied=areas.filter(a=>a>mean*.38&&a<mean*2.5).length/areas.length,green=data.blocks.filter(b=>b.kind).length/data.blocks.length;
+  quality=100*(.27*balance(hist)+.23*coverage(hist)+.20*varied+.15*cap(1-Math.abs(green-.20)/.25)+.15*cap(data.buildings.length/(data.blocks.length*3)));
+ }else{
+  let area=0,publicArea=0,roomArea=0;const deg=Array(data.rooms.length).fill(0);
+  for(const b of data.rooms){const x=(b.x+b.w/2)/data.width*1000,y=(b.y+b.h/2)/data.height*1000,a=b.w*b.h;area+=a;if(b.role===0){roomArea+=a;hist[cell(x,y)]+=a;}else{publicArea+=a;detail[cell(x,y)]+=a;}}
+  for(const d of data.doors)if(d.b!==null){deg[d.a]++;deg[d.b]++;detail[cell(d.x/data.width*1000,d.y/data.height*1000)]+=data.width*data.height*.002;}
+  const compact=area/(data.width*data.height),ratio=publicArea/area,aspect=Math.min(data.width,data.height)/Math.max(data.width,data.height);
+  const leaves=deg.filter(v=>v===1).length/deg.length;
+  quality=100*(.30*cap(compact/.65)+.18*aspect+.20*balance(hist)+.17*cap(1-Math.abs(ratio-.23)/.38)+.15*cap(1-Math.abs(leaves-.38)/.62));
+ }
+ const encode=a=>{const max=Math.max(...a,1e-9);return a.map(v=>Math.round(v/max*15).toString(16)).join('');};
+ return {quality:Math.round(quality),fingerprint:encode(hist)+encode(detail)};
+}
+function fingerprintDistance(a,b){let d=0;for(let i=0;i<32;i++)d+=Math.abs(parseInt(a[i],16)-parseInt(b[i],16));return d/480;}
+function selectGeometry(kind,seed,family,count,wet,history=[],budget=3){
+ // Bounded deterministic selection. Large houses already involve costly collision search.
+ const limit=kind==='house'?(count>80?1:count>30?2:3):3,attempts=Math.max(1,Math.min(limit,budget));
+ let best=null;const previous=history.slice(-6);
+ for(let i=0;i<attempts;i++){
+  const candidateSeed=i===0?seed:seed+'/candidate-'+i;
+  const data=kind==='house'?dwelling(candidateSeed,family,count):kind==='city'?cityscape(candidateSeed,family,count):relief(candidateSeed,family,wet);
+  const rank=rankGeometry(kind,data),novelty=previous.length?Math.min(...previous.map(x=>fingerprintDistance(rank.fingerprint,x))):null;
+  const score=novelty===null?rank.quality:rank.quality*.58+Math.min(1,novelty/.35)*42-(novelty<.075?30:0);
+  if(!best||score>best.score)best={data,rank,novelty,score,candidateSeed,index:i};
+ }
+ return {...artProfile(kind,best.data,best.candidateSeed),selection:{version:1,fingerprint:best.rank.fingerprint,quality:best.rank.quality,novelty:best.novelty===null?null:Math.round(best.novelty*100),attempts,index:best.index}};
+}
+
 export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local terrain, city, dwelling and deterministic art profiles; no AI or external requests.'};
 const cache=new Map();let job=null;let stopped=false;
-if(!isMainThread){const {kind,seed,family,count,wet}=workerData;const geometry=kind==='house'?dwelling(seed,family,count):kind==='city'?cityscape(seed,family,count):relief(seed,family,wet);parentPort.postMessage(artProfile(kind,geometry,seed));}
+if(!isMainThread){const {kind,seed,family,count,wet,history,budget}=workerData;parentPort.postMessage(selectGeometry(kind,seed,family,count,wet,history,budget));}
 export async function init(router){
  stopped=false;
- router.get('/status',(_req,res)=>res.json({version:'0.5.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1'],active:!!job}));
+ router.get('/status',(_req,res)=>res.json({version:'0.6.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1'],active:!!job}));
  const handle=kind=>async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.
   if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'same-origin only'});
@@ -248,11 +293,15 @@ export async function init(router){
   if(req.query.wet!==undefined&&req.query.wet!=='0'&&req.query.wet!=='1')return res.status(400).json({error:'invalid wet flag'});
   const count=kind!=='world'?Number(req.query.count):0;
   if(kind!=='world'&&(typeof req.query.count!=='string'||!/^\d{1,3}$/.test(req.query.count)||count<1||count>200))return res.status(400).json({error:'invalid place count'});
-  const wet=req.query.wet==='1',k=kind+':'+seed+':'+family+':'+(kind!=='world'?count:Number(wet));
+  const rawHistory=req.query.history,rawBudget=req.query.budget;
+  if(rawHistory!==undefined&&(typeof rawHistory!=='string'||!/^[a-f0-9]{32}(,[a-f0-9]{32}){0,5}$/.test(rawHistory)))return res.status(400).json({error:'invalid fingerprints'});
+  if(rawBudget!==undefined&&(typeof rawBudget!=='string'||!/^[1-3]$/.test(rawBudget)))return res.status(400).json({error:'invalid candidate budget'});
+  const history=rawHistory?rawHistory.split(','):[],budget=rawBudget?Number(rawBudget):1;
+  const wet=req.query.wet==='1',k=kind+':'+seed+':'+family+':'+(kind!=='world'?count:Number(wet))+':'+budget+':'+history.join(',');
   if(cache.has(k)){const v=cache.get(k);cache.delete(k);cache.set(k,v);return res.json(v);}
   if(job||stopped)return res.status(503).json({error:'engine busy'});
   try{
-   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
+   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count,history,budget},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
    job=worker;
    const result=await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error('terrain timeout')),7000);

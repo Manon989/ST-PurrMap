@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.2.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.3.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -231,7 +231,12 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[]){
  for(const e of rivers)for(let i=0;i<e.points.length;i+=4)water.push([e.points[i]*W/1000,e.points[i+1]*H/1000]);
  const polys=lakes.map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
  const inLake=(x,y)=>polys.some(p=>{let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;});
- const clear=(x,y)=>!nodes.some(n=>Math.hypot(n.x-x,n.y-y)<24*span)&&!water.some(p=>Math.hypot(p[0]-x,p[1]-y)<11*span)&&!inLake(x,y);
+ const protectedNodes=nodes.filter(n=>!['mountain','hilltown'].includes(n.terrainRole)&&!/山地/.test(n.t));
+ const clear=(x,y)=>!protectedNodes.some(n=>Math.hypot(n.x-x,n.y-y)<34*span)&&!water.some(p=>Math.hypot(p[0]-x,p[1]-y)<11*span)&&!inLake(x,y);
+ // Conservative complete drawing bounds, including peaks, curves and foothills.
+ const safeBox=(x0,y0,x1,y1)=>!protectedNodes.some(n=>n.x+29*span>x0&&n.x-29*span<x1&&n.y+34*span>y0&&n.y-30*span<y1)&&!water.some(p=>p[0]+7*span>x0&&p[0]-7*span<x1&&p[1]+7*span>y0&&p[1]-7*span<y1)&&!polys.some(p=>p.some(q=>q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1))&&!inLake((x0+x1)/2,(y0+y1)/2);
+ const bounds=a=>[a.x-a.w*1.35,a.topY-4*span,a.x+a.w*1.35,a.footY+14*span];
+ const safeFace=a=>safeBox(...bounds(a));
  const candidates=[];
  // Directional curvature highlights crests (not all high points equally).
  for(let j=3;j<rows-3;j+=2)for(let i=3;i<cols-3;i+=2){
@@ -272,9 +277,14 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[]){
  for(const chain of ranges){
   const local=rng(seed+'/range/'+chain.map(p=>Math.round(p.x)+':'+Math.round(p.y)).join('/'));
   const mean=chain.reduce((s,p)=>s+p.y,0)/chain.length,far=mean/H<.45;
-  const faces=chain.map(a=>{const h=(25+Math.min(1.3,a.h)*39+local()*13)*span,w=(21+Math.min(1.3,a.h)*12+local()*10)*span;
-   return {...a,w,hh:h,topX:a.x+(local()-.5)*w*.48,topY:a.y-h,footY:a.y+(5+local()*8)*span};
-  });
+  const main=chain.reduce((a,b)=>a.h>b.h?a:b),family=Math.floor(local()*4);
+  const faces=chain.map((a,i)=>{
+   const principal=a===main,kind=principal?'spire':a.h<maxH*.38?'hill':(['ridge','crag','hill','spire'][(family+i)%4]);
+   const ratio=kind==='hill'?.36:kind==='ridge'?.66:kind==='crag'?.52:1;
+   const h=(22+Math.min(1.3,a.h)*43+local()*12)*span*ratio*(principal?1.08:.76+local()*.24),w=(20+Math.min(1.3,a.h)*12+local()*10)*span*(kind==='hill'?1.16:kind==='ridge'?1.30:kind==='crag'?.68:.78);
+   return {...a,kind,w,hh:h,topX:a.x+(local()-.5)*w*.45,topY:a.y-h,footY:a.y+(5+local()*7)*span};
+  }).filter(safeFace);
+  if(!faces.length)continue;
   // Back slope: a single connected outline with distinct sharp summits.
   const first=faces[0],last=faces.at(-1),outline=[[first.x-first.w,first.footY]];
   for(let i=0;i<faces.length;i++){const a=faces[i],b=faces[i+1];outline.push([a.topX-a.w*.67,a.topY+a.hh*.62],[a.topX-a.w*.36,a.topY+a.hh*.30],[a.topX-a.w*.15,a.topY+a.hh*.12],[a.topX,a.topY],[a.topX+a.w*.17,a.topY+a.hh*.26],[a.topX+a.w*.42,a.topY+a.hh*.50]);
@@ -288,22 +298,30 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[]){
   // The silhouette closes with a rolling foothill instead of a flat triangle base.
   const base=faces.slice().reverse().map(a=>[a.x,a.footY+6*span]);
   const silhouette='M'+outline.map(a=>pt(...a)).join('L')+'Q'+pt(last.x+last.w*.45,last.footY+12*span)+' '+pt(...base[0])+base.slice(1).map(a=>'L'+pt(...a)).join('')+'Q'+pt(first.x-first.w*.55,first.footY+12*span)+' '+pt(...outline[0])+'Z';
-  out+='<g class="pm-ink-range"><path d="'+silhouette+'" fill="'+(far?'#b6c4a0':'#9ab58e')+'" stroke="'+(far?'#7b927a':'#536e59')+'" stroke-width="'+fmt(1.05*span)+'" stroke-linejoin="round"/>';
+  const all=faces.map(bounds),whole=[Math.min(...all.map(b=>b[0])),Math.min(...all.map(b=>b[1])),Math.max(...all.map(b=>b[2])),Math.max(...all.map(b=>b[3]))];
+  out+='<g class="pm-ink-range">';
+  if(safeBox(...whole))out+='<path d="'+silhouette+'" fill="'+(far?'#bdcbb0':'#9db995')+'" stroke="'+(far?'#8a9e85':'#5d7961')+'" stroke-width="'+fmt(.8*span)+'" stroke-linejoin="round"/>';
   // Each face has a sharply outlined crest, a mineral-colored sunlit slope,
   // a shaded ravine and curved rock folds, all varied by its own seed.
   for(const a of [...faces].sort((a,b)=>a.y-b.y)){
    const {topX:x,topY:y,w,hh:h,footY:fy}=a,fx=a.x,rr=local(),left=[fx-w*.80,fy],right=[fx+w*.78,fy],mid=[x+w*(.10+rr*.14),y+h*.47],toe=[fx+w*.08,fy+3*span];
    const leftEdge=[[x-w*.18,y+h*.19],[x-w*.38,y+h*.37],[x-w*.45,y+h*.52]];
    const rightEdge=[[x+w*.15,y+h*.25],[x+w*.39,y+h*.44],[x+w*.45,y+h*.64]];
-   const profile='M'+pt(x,y)+leftEdge.map(a=>'L'+pt(...a)).join('')+'Q'+pt(fx-w*.64,y+h*.84)+' '+pt(...left)+'Q'+pt(fx,fy+10*span)+' '+pt(...right)+rightEdge.slice().reverse().map(a=>'L'+pt(...a)).join('')+'Z';
-   out+='<path d="'+profile+'" fill="'+(far?'#c5cba4':'#b3c498')+'" stroke="#607c63" stroke-opacity="'+(far?.65:.94)+'" stroke-width="'+fmt(.9*span)+'" stroke-linejoin="round"/>';
+   const type=a.kind;
+   const profile=type==='hill'?'M'+pt(...left)+'Q'+pt(x-w*.70,y+h*.35)+' '+pt(x-w*.23,y+h*.13)+'Q'+pt(x+w*.14,y-h*.12)+' '+pt(x+w*.43,y+h*.32)+'Q'+pt(x+w*.62,y+h*.65)+' '+pt(...right)+'Q'+pt(fx,fy+8*span)+' '+pt(...left)+'Z':
+    type==='ridge'?'M'+pt(...left)+'L'+pt(x-w*.55,y+h*.49)+'L'+pt(x-w*.26,y+h*.28)+'L'+pt(x-w*.12,y+h*.32)+'L'+pt(x,y)+'L'+pt(x+w*.22,y+h*.18)+'L'+pt(x+w*.39,y+h*.11)+'L'+pt(x+w*.59,y+h*.47)+'L'+pt(...right)+'Q'+pt(fx,fy+8*span)+' '+pt(...left)+'Z':
+    type==='crag'?'M'+pt(...left)+'L'+pt(x-w*.32,y+h*.46)+'L'+pt(x-w*.25,y+h*.12)+'L'+pt(x-w*.05,y)+'L'+pt(x+w*.25,y+h*.06)+'L'+pt(x+w*.30,y+h*.54)+'L'+pt(...right)+'Q'+pt(fx,fy+5*span)+' '+pt(...left)+'Z':
+    'M'+pt(x,y)+leftEdge.map(a=>'L'+pt(...a)).join('')+'Q'+pt(fx-w*.64,y+h*.84)+' '+pt(...left)+'Q'+pt(fx,fy+10*span)+' '+pt(...right)+rightEdge.slice().reverse().map(a=>'L'+pt(...a)).join('')+'Z';
+   const colors=type==='hill'?['#d1d4ac','#bcc79a']:type==='crag'?['#a4b1a1','#899e8a']:type==='ridge'?['#bac9ac','#94b39a']:['#bdcda8','#a7be93'];
+   out+='<path class="pm-landform-'+type+'" d="'+profile+'" fill="'+colors[far?0:1]+'" stroke="#607c63" stroke-opacity="'+(far?.60:.95)+'" stroke-width="'+fmt(.9*span)+'" stroke-linejoin="round"/>';
+   const clip='pm-ridge-'+hash(seed+'/'+a.x+'/'+a.y).toString(16);out+='<defs><clipPath id="'+clip+'"><path d="'+profile+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
    const shade='M'+pt(x,y)+'L'+pt(...rightEdge[0])+'L'+pt(...rightEdge[1])+'L'+pt(...rightEdge[2])+'L'+pt(...right)+'Q'+pt(fx+w*.45,fy+5*span)+' '+pt(...toe)+'Q'+pt(x+w*.24,y+h*.76)+' '+pt(...mid)+'L'+pt(x+w*.07,y+h*.22)+'Z';
    out+='<path d="'+shade+'" fill="'+(far?'#819f88':'#547e6a')+'" fill-opacity="'+(far?.78:.91)+'"/>';
    out+='<path d="'+curve([[x,y],[x-w*.12,y+h*.24],[x+w*.04,y+h*.37],mid,[fx+w*.15,y+h*.72],toe])+'" stroke="#e0ddae" stroke-width="'+fmt(1.45*span)+'" fill="none" stroke-linecap="round"/>';
    const ink=[],highlight=[],folds=quality==='light'?2:quality==='fine'?6:4;
    for(let i=0;i<folds;i++){const t=(i+1)/(folds+1),a1=[x-w*.15-w*.24*t,y+h*(.25+.30*t)],a2=[fx-w*(.17+.39*t),y+h*(.63+.12*t)],a3=[fx-w*(.35+.35*t),fy-2*span-local()*6*span];ink.push(curve([a1,[a1[0]+w*.035,a1[1]+h*.13],a2,a3]));
     const b1=[x+w*(.08+.27*t),y+h*(.30+.23*t)],b2=[fx+w*(.23+.36*t),y+h*(.68+.1*t)],b3=[fx+w*(.36+.33*t),fy-2*span];highlight.push(curve([b1,[b1[0]-w*.035,b1[1]+h*.15],b2,b3]));}
-   out+='<path d="'+ink.join('')+'" stroke="#60785b" stroke-width="'+fmt(.9*span)+'" stroke-opacity=".75" fill="none" stroke-linecap="round"/><path d="'+highlight.join('')+'" stroke="#b2c3a0" stroke-width="'+fmt(.75*span)+'" stroke-opacity=".74" fill="none" stroke-linecap="round"/>';
+   out+='<path d="'+ink.join('')+'" stroke="#60785b" stroke-width="'+fmt(.9*span)+'" stroke-opacity=".75" fill="none" stroke-linecap="round"/><path d="'+highlight.join('')+'" stroke="#b2c3a0" stroke-width="'+fmt(.75*span)+'" stroke-opacity=".74" fill="none" stroke-linecap="round"/></g>';
   }
   out+='</g>';
  }
@@ -331,7 +349,12 @@ function paintTerrain(m,p,data){
  s+='<path d="'+data.hatches.filter((_,i)=>getQuality()!=='light'||i%3===0).map(path).join(' ')+'" fill="none" stroke="#66765d" stroke-width=".85" opacity=".30" stroke-linecap="round"/>';
  for(const {a:[x,y,scale],i} of data.mountains.map((a,i)=>({a,i})).sort((a,b)=>a.a[1]-b.a[1])){const px=x*W/1000,py=y*H/1000;if(!near(px,py,33))s+=mountainMark(px,py,.38+scale*.009,r,data.art?.mountains[i]);}
  }
- for(const [i,[x,y,scale]] of data.forest.entries()){const px=x*W/1000,py=y*H/1000;if(!near(px,py,28))s+=tree(px,py,.35+scale*.006,data.art?.forest[i]);}
+ // Forest marks become small groves, with low-density singles between them.
+ for(const [i,[x,y,scale]] of data.forest.entries()){const px=x*W/1000,py=y*H/1000;if(near(px,py,35))continue;
+  const local=rng(seed+'/grove/'+i),group=local()<.56,qty=group?(getQuality()==='light'?2:3+Math.floor(local()*3)):1;
+  for(let j=0;j<qty;j++){const a=j*2.4+local()*.7,d=j?7+local()*13:0,tx=px+Math.cos(a)*d,ty=py+Math.sin(a)*d;if(tx<12||ty<16||tx>W-12||ty>H-12||near(tx,ty,27))continue;
+   s+=tree(tx,ty,(.23+scale*.004)*(j? .64+local()*.36:1),j?Math.floor(local()*3):data.art?.forest[i]);}
+ }
  // Paths are derived from the catchment network; no independently drawn random river.
  for(const a of data.lakes){s+='<path d="'+path(a)+'Z" fill="#a9c2b7" stroke="#799b8c" stroke-width="1.5" stroke-linejoin="round"/>';}
  for(const river of data.rivers){const d=path(river.points),w=river.width*.75;s+=line(d,'#78998b',w+1.2)+line(d,'#a8c6b7',w);}

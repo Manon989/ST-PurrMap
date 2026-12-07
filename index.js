@@ -50,11 +50,12 @@ function showMap(mode='world',house=''){
  if(id){if(ready)post({type:'purrmap:focus-map',map:id});else focusRequest={key,id};}
  return !!panel;
 }
-Object.defineProperty(window,'PurrMapBridge',{configurable:true,value:Object.freeze({version:'0.5.4',chatKey:()=>chatKey(ctx()),previewUrl(mode,house=''){
+Object.defineProperty(window,'PurrMapBridge',{configurable:true,value:Object.freeze({version:'0.5.5',chatKey:()=>chatKey(ctx()),previewUrl(mode,house=''){
  const key=chatKey(ctx());if(!key||!['world','house'].includes(mode))return null;
  const u=new URL('./map.html',import.meta.url);u.searchParams.set('preview',mode);u.hash=new URLSearchParams({chat:key,house:String(house).slice(0,100)}).toString();return u.href;
 },snapshot:previewSnapshot,open:showMap})});
 function notifyPreview(){window.dispatchEvent(new Event('purrmap:preview-update'));}
+function neutralizeTemplate(s){return String(s??'').replace(/<%[\s\S]*?%>/g,' [模板已省略] ').replace(/<%/g,'＜％').replace(/%>/g,'％＞');}
 let aiRunning=false;
 window.addEventListener('message',async e=>{
  if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin)return;
@@ -65,7 +66,7 @@ window.addEventListener('message',async e=>{
  if(data.type==='purrmap:collect'){
   const count=Math.max(1,Math.min(200,Math.floor(Number(data.count)||30))),chat=Array.isArray(c.chat)?c.chat:[];
   const currentPrefixes=prefixes(chat);const since=data.since;const incremental=since&&Number.isInteger(since.n)&&since.n>=0&&currentPrefixes[since.n]===since.h;const recent=chat.map((m,i)=>({m,i})).filter(({m,i})=>!m.is_system&&typeof m.mes==='string'&&m.mes.trim()&&(!incremental||i>=since.n)).slice(-count);
-  const messages=recent.map(({m,i})=>`[楼层 ${i}｜${m.is_user?'玩家':'角色'}｜${m.name||''}]\n${m.mes.slice(0,10000)}`).join('\n\n');
+  const messages=recent.map(({m,i})=>`[楼层 ${i}｜${m.is_user?'玩家':'角色'}｜${m.name||''}]\n${neutralizeTemplate(m.mes).slice(0,10000)}`).join('\n\n');
   let parts=[],notes=[(incremental?'增量读取 ':'读取 ')+recent.length+' 条正文'];
   if(data.lore){let char=c.characters?.[c.characterId],d=char?.data||char||{};let info=[d.name,d.description,d.personality,d.scenario].filter(x=>typeof x==='string').join('\n');if(info)parts.push('【角色卡】\n'+info.slice(0,12000));let entries=[],world=d.extensions?.world||char?.data?.extensions?.world;
   if(world&&typeof c.loadWorldInfo==='function'){try{let book=await c.loadWorldInfo(world);entries=Object.values(book?.entries||{});notes.push('主世界书：'+world)}catch{notes.push('主世界书读取失败')}}
@@ -73,11 +74,11 @@ window.addEventListener('message',async e=>{
   let enabled=entries.filter(x=>x&&x.disable!==true&&x.enabled!==false&&typeof x.content==='string');
   let pattern=/地理|地區|地区|城池|城鎮|城镇|地圖|地图|山川|河流|街道|府邸|宅院|房間|房间|地點|地点|國家|国家|疆域|州|縣|县|京城|王都|港口|郡|村落|方位|region|city|location|geography|map|town|room/i;
   const sorted=enabled.map((x,i)=>({x,i,priority:pattern.test([x.comment,x.name,...(Array.isArray(x.key)?x.key:[]),...(Array.isArray(x.keys)?x.keys:[])].join(' '))?1:0})).sort((a,b)=>b.priority-a.priority||a.i-b.i);
-  let lore='',included=0;for(const {x} of sorted){const entry='\n【'+(x.comment||x.name||'世界书条目')+'】\n'+x.content.slice(0,6000);if(lore.length+entry.length>26000)continue;lore+=entry;included++;}if(lore)parts.push('【世界书（地理相关優先，限量）】'+lore);notes.push('世界书 '+included+'/'+enabled.length+' 条');}
+  let lore='',included=0;for(const {x} of sorted){const entry='\n【'+(x.comment||x.name||'世界书条目')+'】\n'+neutralizeTemplate(x.content).slice(0,6000);if(lore.length+entry.length>26000)continue;lore+=entry;included++;}if(lore)parts.push('【世界书（地理相关優先，限量）】'+lore);notes.push('世界书 '+included+'/'+enabled.length+' 条');}
   parts.push('【近期剧情（最后发生的正文優先判定位置）】\n'+messages.slice(-60000));reply(true,{text:parts.join('\n\n'),note:notes.join('；'),stamp:stamp(currentPrefixes),empty:recent.length===0});
  }else{
   if(aiRunning)throw Error('已有地理解析请求在执行');if(typeof c.generateRaw!=='function')throw Error('此酒馆版本不支援 generateRaw，请改用独立 API');if(typeof data.prompt!=='string'||data.prompt.length>350000||typeof data.system!=='string'||data.system.length>16000)throw Error('请求资料过長');
-  aiRunning=true;try{const result=await c.generateRaw({prompt:data.prompt,systemPrompt:data.system});if(typeof result!=='string')throw Error('酒馆未返回文字');reply(true,result);}finally{aiRunning=false;}
+  aiRunning=true;try{const result=await c.generateRaw({prompt:neutralizeTemplate(data.prompt),systemPrompt:neutralizeTemplate(data.system)});if(typeof result!=='string')throw Error('酒馆未返回文字');reply(true,result);}finally{aiRunning=false;}
  }
  }catch(err){reply(false,err.message||err);}
 });

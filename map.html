@@ -352,7 +352,7 @@ function makeAtlas(m){
  return {W,H,cols,rows,slots,nodes,byId,edges,family,phase};
 }
 const atlasCache=new Map();
-function atlasPlan(m){const k=JSON.stringify([m.kind,m.seed,m.name,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y])]);if(atlasCache.has(k))return atlasCache.get(k);const p=makeAtlas(m);if(atlasCache.size>=6)atlasCache.delete(atlasCache.keys().next().value);atlasCache.set(k,p);return p;}
+function atlasPlan(m){const k=JSON.stringify([getWorldpack().id,m.kind,m.seed,m.name,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y])]);if(atlasCache.has(k))return atlasCache.get(k);const p=makeAtlas(m);if(atlasCache.size>=6)atlasCache.delete(atlasCache.keys().next().value);atlasCache.set(k,p);return p;}
 function atlasCurve(a,b,bend=0){const dx=b.x-a.x,dy=b.y-a.y;return 'M'+a.x+' '+a.y+' Q'+((a.x+b.x)/2-dy*bend)+' '+((a.y+b.y)/2+dx*bend)+' '+b.x+' '+b.y;}
 function atlasPolygon(pts,fill,stroke,sw=1){return '<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';}
 function atlasBlob(cx,cy,rx,ry,r,n=16){const phase=r()*6.283;return Array.from({length:n},(_,i)=>{const a=phase+i*6.283/n,k=.78+r()*.27;return [Math.round(cx+Math.cos(a)*rx*k),Math.round(cy+Math.sin(a)*ry*k)]});}
@@ -570,8 +570,8 @@ function buildHousePlan(m){
  const byId=new Map(),used=new Set(),mid=b=>[b.x+b.w/2,b.y+b.h/2];
  const assign=(n,b)=>{b.node=n;used.add(b);byId.set(n.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h})};
  const candidates=rooms.filter(b=>b.role==='room');
- const special=nodes.filter(n=>getWorldpack().roomRole(n)!=='room');
- for(const n of special){let role=getWorldpack().roomRole(n);const b=rooms.find(b=>b.role===role&&!used.has(b));if(b)assign(n,b);}
+ const special=nodes.filter(n=>getWorldpack().roomRole(n,'local')!=='room');
+ for(const n of special){let role=getWorldpack().roomRole(n,'local');const b=rooms.find(b=>b.role===role&&!used.has(b));if(b)assign(n,b);}
  const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x)),minY=Math.min(...nodes.map(n=>n.y)),maxY=Math.max(...nodes.map(n=>n.y));
  for(const n of nodes){if(byId.has(n.id))continue;const nx=(n.x-minX)/(maxX-minX||1),ny=(n.y-minY)/(maxY-minY||1);
   const options=candidates.filter(b=>!used.has(b));if(!options.length)break;
@@ -595,7 +595,7 @@ function buildHousePlan(m){
 }
 const houseCache=new Map();
 function housePlan(m){
- const key=JSON.stringify([m.seed,m.name,m.width,m.height,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.d,n.x,n.y])]);
+ const key=JSON.stringify([getWorldpack().id,m.seed,m.name,m.width,m.height,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.nodes.map(n=>[n.id,n.n,n.t,n.d,n.x,n.y])]);
  if(houseCache.has(key))return houseCache.get(key);
  const p=buildHousePlan(m);if(houseCache.size>=6)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
 }

@@ -966,7 +966,7 @@ vp.addEventListener('pointermove',e=>{const a=pointers.get(e.pointerId);if(!a)re
  else{if(down&&Math.hypot(b.x-down.x,b.y-down.y)>6)moved=true;if(moved){const u=viewMetrics(rect,W,H,zoom).unit;tx-=(b.x-a.x)*u;ty-=(b.y-a.y)*u;clamp();apply();}}
  pointers.set(e.pointerId,b);
 });
-function up(e){if(!pointers.delete(e.pointerId))return;if(e.type!=='pointerup')moved=true;if(!pointers.size){if(dragEdit){if(moved&&e.type==='pointerup')finishDragEdit();else cancelDragEdit();}if(!moved&&pressed){selected=pressed;render();}pressed=null;down=null;gestureRect=null;}}
+function up(e){if(!pointers.delete(e.pointerId))return;if(e.type!=='pointerup')moved=true;if(!pointers.size){if(dragEdit){if(moved&&e.type==='pointerup'){moveDragEdit({x:e.clientX,y:e.clientY});finishDragEdit();}else cancelDragEdit();}if(!moved&&pressed){selected=pressed;render();}pressed=null;down=null;gestureRect=null;}}
 vp.addEventListener('pointerup',up);vp.addEventListener('pointercancel',up);vp.addEventListener('lostpointercapture',up);
 vp.addEventListener('wheel',e=>{e.preventDefault();zoomAround(zoom*Math.exp(-e.deltaY*.002),{x:e.clientX,y:e.clientY})},{passive:false});
 
@@ -993,7 +993,7 @@ function setImmersive(on){
  if(!on)window.scrollTo(0,immersiveScroll);apply();
 }
 $('immersive').onclick=()=>setImmersive(!document.body.classList.contains('pm-immersive'));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('pm-immersive')&&!$('pmSettings').open&&!$('formDialog').open&&!$('pmSearchDialog').open&&!$('pmLayersDialog').open){e.preventDefault();setImmersive(false);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('pm-immersive')&&!$('pmSettings').open&&!$('formDialog').open&&!$('pmSearchDialog').open&&!$('pmLayersDialog').open&&!$('pmExportDialog').open){e.preventDefault();setImmersive(false);}});
 
 
 function searchPlaces(maps,query,activeId,limit=80){
@@ -1072,7 +1072,7 @@ initLayerControls();
 
 
 const layoutUndo=new Map(),layoutRedo=new Map();let dragMode=false,dragEdit=null;
-function editAllowed(){return !preview&&loaded&&!savePending&&(typeof busy==='undefined'||!busy)&&(typeof draft==='undefined'||!draft);}
+function editAllowed(){return !preview&&loaded&&quickReady&&!savePending&&!busy&&!draft;}
 function stackFor(store,id){if(!store.has(id))store.set(id,[]);return store.get(id);}
 function clearLayoutHistory(){layoutUndo.clear();layoutRedo.clear();cancelDragEdit();}
 function recordLayout(m,before){

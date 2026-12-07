@@ -497,6 +497,7 @@ function marineLandscape(m,p,data,landArt){
  const id='pm-coast-'+(hash(seed+'/marine')>>>0).toString(16),span=Math.min(W/800,H/600);
  // Sparse hand-drawn wavelets in open water, with quieter coastal shallows.
  let waves='',shoals='',count=0,limit=q==='light'?75:q==='fine'?210:130;
+ const mouths=[],marsh=[];
  for(let y=2;y<R-2&&count<limit;y+=3)for(let x=2;x<C-2&&count<limit;x+=3){
   if(land(x,y)||r()<.32)continue;const px=x*W/(C-1),py=y*H/(R-1);
   if(p.nodes.some(n=>Math.hypot(n.x-px,n.y-py)<32*span))continue;
@@ -504,7 +505,26 @@ function marineLandscape(m,p,data,landArt){
   const d='M'+fmt(px-z)+' '+fmt(py)+'q'+fmt(z*.5)+' '+fmt(-z*.25)+' '+fmt(z)+' 0t'+fmt(z)+' 0';
   if(close)shoals+=d;else waves+=d;count++;
  }
- return '<g class="pm-marine"><defs><clipPath id="'+id+'"><path d="'+path+'" clip-rule="evenodd" fill-rule="evenodd"/></clipPath></defs><rect width="'+W+'" height="'+H+'" fill="#b8cfc5"/><path d="'+waves+'" fill="none" stroke="#7eaa9e" opacity=".60" stroke-width="'+fmt(.85*span)+'" stroke-linecap="round"/><path d="'+shoals+'" fill="none" stroke="#e1e4cb" opacity=".8" stroke-width="'+fmt(1.1*span)+'"/><path d="'+path+'" fill="none" stroke="#d6d7b3" stroke-width="'+fmt(11*span)+'" stroke-linejoin="round"/><g clip-path="url(#'+id+')">'+landArt+'</g><path d="'+path+'" fill="none" stroke="#78998b" stroke-width="'+fmt(1.15*span)+'" stroke-linejoin="round"/></g>';
+ // Mark actual river outlets only, where the downstream endpoint meets sea.
+ const isSea=(x,y)=>!land(Math.round(x/W*(C-1)),Math.round(y/H*(R-1)));
+ const used=[];
+ for(const river of data.rivers||[]){
+  if(mouths.length>=(q==='light'?5:10))break;
+  const a=river.points;if(a.length<4)continue;
+  const x=a.at(-2)*W/1000,y=a.at(-1)*H/1000,px=a.at(-4)*W/1000,py=a.at(-3)*H/1000;
+  if(!isSea(x,y)||isSea(px,py)||used.some(v=>Math.hypot(v[0]-x,v[1]-y)<35*span))continue;
+  const angle=Math.atan2(y-py,x-px)*180/Math.PI,w=(8+river.width*.55)*span;
+  used.push([x,y]);
+  mouths.push('<g class="pm-river-mouth" transform="translate('+fmt(x)+' '+fmt(y)+') rotate('+fmt(angle)+')"><path d="M0 0Q'+fmt(w)+' '+fmt(-w*.9)+' '+fmt(w*2)+' '+fmt(-w*.6)+'Q'+fmt(w*2.7)+' 0 '+fmt(w*2)+' '+fmt(w*.6)+'Q'+fmt(w)+' '+fmt(w*.9)+' 0 0Z" fill="#d2d9b9" opacity=".70"/><path d="M'+fmt(w*.4)+' 0Q'+fmt(w)+' '+fmt(-w*.25)+' '+fmt(w*1.5)+' '+fmt(-w*.2)+'M'+fmt(w*.4)+' 0Q'+fmt(w)+' '+fmt(w*.25)+' '+fmt(w*1.5)+' '+fmt(w*.2)+'" stroke="#91b0a0" stroke-width=".85" fill="none" opacity=".8"/></g>');
+ }
+ // Reeds are placed on coastal low ground near fresh-water mouths, not every shore.
+ const hf=data.heightfield,cap=q==='light'?12:q==='fine'?44:26;
+ if(hf)for(let j=2;j<R-2&&marsh.length<cap;j+=2)for(let i=2;i<C-2&&marsh.length<cap;i+=2){
+  if(!land(i,j)||hf.values[j*C+i]/hf.scale>.11||r()<.34||![[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].some(([u,v])=>!land(i+u,j+v)))continue;
+  const x=i*W/(C-1),y=j*H/(R-1);if(!used.some(v=>Math.hypot(v[0]-x,v[1]-y)<75*span)||p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<34*span))continue;
+  const z=(.7+r()*.55)*span;marsh.push('<g class="pm-coastal-marsh" transform="translate('+fmt(x)+' '+fmt(y)+') scale('+fmt(z)+')"><path d="M-4 3Q-5 -3 -7 -5M0 3Q-2 -3 1 -9M3 3Q4 -2 7 -6M6 3Q8 0 9 -2" fill="none" stroke="#839b76" stroke-width="1.05" stroke-linecap="round"/><path d="M1 -9v-3M7 -6l1 -3" stroke="#aa9e72" stroke-width="1.3" stroke-linecap="round"/></g>');
+ }
+ return '<g class="pm-marine"><defs><clipPath id="'+id+'"><path d="'+path+'" clip-rule="evenodd" fill-rule="evenodd"/></clipPath></defs><rect width="'+W+'" height="'+H+'" fill="#b8cfc5"/><path d="'+waves+'" fill="none" stroke="#7eaa9e" opacity=".60" stroke-width="'+fmt(.85*span)+'" stroke-linecap="round"/><path d="'+shoals+'" fill="none" stroke="#e1e4cb" opacity=".8" stroke-width="'+fmt(1.1*span)+'"/>'+mouths.join('')+'<path d="'+path+'" fill="none" stroke="#d6d7b3" stroke-width="'+fmt(11*span)+'" stroke-linejoin="round"/><g clip-path="url(#'+id+')">'+landArt+marsh.join('')+'</g><path d="'+path+'" fill="none" stroke="#78998b" stroke-width="'+fmt(1.15*span)+'" stroke-linejoin="round"/></g>';
 }
 
 function paintTerrain(m,p,data){

@@ -1071,8 +1071,8 @@ function houseDetails(b,k,seed,p,components,detail=true){
  if(b.role!=='room')return detail?renderer.houseDetails(b,k,seed):'';
  if(!p||!components)return '';
  const plan=houseFurniturePlan(b,k,seed,p,components),f=v=>Math.round(v*1000)/1000;
- return '<g class="pm-house-furniture">'+plan.items.map(a=>{
-  const body=renderer.furnitureObject?.(a.kind,detail)||'<rect x="2" y="2" width="96" height="96" rx="5" fill="#b6a58a" stroke="#85755d" stroke-width="3"/>';
+ return '<g class="pm-house-furniture">'+plan.items.map((a,i)=>{
+  const body=renderer.furnitureObject?.(a.kind,detail,hash(seed+'/'+b.key+'/'+a.kind+'/'+i))||'<rect x="2" y="2" width="96" height="96" rx="5" fill="#b6a58a" stroke="#85755d" stroke-width="3"/>';
   return '<g class="pm-furniture-object pm-furniture-'+a.kind+'" transform="translate('+f(a.x+a.w/2)+' '+f(a.y+a.h/2)+') rotate('+a.angle+') scale('+f((a.angle?a.h:a.w)/100)+' '+f((a.angle?a.w:a.h)/100)+') translate(-50 -50)">'+body+'</g>';
  }).join('')+'</g>';
 }
@@ -1134,7 +1134,8 @@ function paintHouse(m,p=housePlan(m)){
  const seed=m.seed||m.name,dense=p.rooms.length>(artQuality==='light'?12:artQuality==='fine'?64:48),components=houseComponents(p);
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
  if(!p.rooms.length)return s;
- // The building is composed of real adjoining floor regions, with no enclosing decorative rectangle.
+ // Paint all foundation shadows before any room floors, so adjacent rooms cannot cover one another.
+ s+='<g pointer-events="none" opacity=".15">'+p.rooms.map(b=>'<rect x="'+(b.x+2.5)+'" y="'+(b.y+4)+'" width="'+b.w+'" height="'+b.h+'" fill="#81715c"/>').join('')+'</g>';
  for(const b of p.rooms){
   const {x,y,w,h}=b,n=b.node,court=b.role==='court',pass=b.role==='corridor'||b.role==='gate',cx=x+w/2,cy=y+h/2;
   const k=court?'garden':pass?'passage':n?roomStyle(n):'room';
@@ -1142,8 +1143,8 @@ function paintHouse(m,p=housePlan(m)){
   const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],clip='pm-plan-'+b.key;
   if(n)s+='<g class="room mapnode" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(n.n)+'" aria-pressed="false">';
   else s+='<g pointer-events="none">';
-  s+='<rect x="'+(x+2)+'" y="'+(y+3)+'" width="'+w+'" height="'+h+'" fill="#8e7d5c" opacity=".12"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
-  if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#'+(palette.pattern||'wood')+')" opacity=".18"/>';
+  s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
+  const floorArt=worldRenderer().houseFloor?.(b,k,seed,!dense);if(floorArt!==undefined)s+=floorArt;else if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#'+(palette.pattern||'wood')+')" opacity=".18"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
   const style=court?'garden':pass?'passage':n?k:'room';
   s+='<g class="pm-scenery">';if(!dense)s+=houseDetails(b,style,seed,p,components);

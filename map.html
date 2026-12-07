@@ -12,6 +12,7 @@ body.preview .quick-map{display:none!important}#aiSettings{scroll-margin-top:12p
 #map .pm-select-ring,#map .pm-current-dot,#map .pm-room-highlight{display:none;pointer-events:none}
 #map .pm-selected .pm-select-ring,#map .pm-current .pm-select-ring,#map .pm-current .pm-current-dot,#map .pm-selected .pm-room-highlight,#map .pm-current .pm-room-highlight{display:inline}
 #map .pm-current .pm-select-ring,#map .pm-current .pm-room-highlight,#map .pm-current .pm-node-label{stroke:#a05648}
+#map .pm-selected .pm-room-simple,#map .pm-current .pm-room-simple{display:none}
 #map .pm-compound-node .pm-select-ring,#map .pm-imperial-node .pm-select-ring{fill:none;stroke-dasharray:4 3;stroke-width:1.4}#map .pm-imperial-node .pm-node-label{fill:#f1dfb9;stroke:#a0845a}#map .pm-imperial-node .pm-label text{font-weight:600}
 #map .pm-selected:not(.pm-current) .pm-node-label{stroke:#74866a}
 #map .pm-current .pm-node-label{stroke-width:1.5}
@@ -1027,7 +1028,54 @@ function housePlan(m){
 }
 function displayPosition(m,n){const p=enginePlan(m),data=embedded&&!preview&&backendEnabled?backendResults.get(p)?.data:null;return effectivePlan(m,p,data).byId.get(n.id)||n;}
 
-function houseDetails(b,k,seed){return worldRenderer().houseDetails(b,k,seed);}
+// Neutral footprint catalogue; painting packs supply the appearance.
+const houseFurnitureCatalog={bed:[32,45,'wall'],cabinet:[30,12,'wall'],desk:[30,17,'wall'],chair:[12,12,'near'],bench:[27,12,'wall'],table:[30,25,'free'],dining:[34,28,'free'],counter:[32,13,'wall'],hearth:[20,17,'wall'],shelf:[29,11,'wall'],chest:[19,13,'wall'],basin:[16,12,'wall'],bath:[25,17,'wall'],screen:[26,5,'wall'],plant:[10,10,'wall'],workbench:[32,18,'wall']};
+const houseFurnitureSets={bed:['bed','cabinet','desk','chair','chest','screen'],study:['desk','chair','shelf','cabinet','plant'],hall:['bench','table','chair','chair','cabinet','plant'],dining:['dining','chair','chair','chair','chair','cabinet'],kitchen:['counter','hearth','workbench','cabinet'],bath:['bath','basin','cabinet'],store:['shelf','shelf','chest','cabinet'],medicine:['counter','shelf','workbench','bench'],workshop:['workbench','shelf','chair','cabinet'],room:[]};
+function furnitureOverlap(a,b,gap=0){return a.x<b.x+b.w+gap&&a.x+a.w+gap>b.x&&a.y<b.y+b.h+gap&&a.y+a.h+gap>b.y;}
+function houseFurniturePlan(b,k,seed,p,components){
+ if(b.role!=='room'||!b.node||!houseFurnitureSets[k]?.length||b.w<26||b.h<26)return {items:[],reserved:[],unit:1};
+ const {x,y,w,h}=b,cx=x+w/2,cy=y+h/2,unit=Math.min(2.3,Math.min(w,h)/95),margin=Math.max(4,5*unit),gap=2.3*unit,lane=Math.min(9*unit,w*.14,h*.14),items=[],reserved=[],r=rng(seed+'/'+b.key+'/objects-v1');
+ const protect=(a,b,c,d,kind)=>{const x0=Math.max(x,a),y0=Math.max(y,b),x1=Math.min(x+w,c),y1=Math.min(y+h,d);if(x1>x0&&y1>y0)reserved.push({x:x0,y:y0,w:x1-x0,h:y1-y0,kind});};
+ protect(cx-lane,cy-lane,cx+lane,cy+lane,'center');
+ for(const d of p.doors.filter(d=>d.a===b.key||d.b===b.key)){
+  const half=Math.min(24,d.len*.62)/2,th=Math.max(lane,half+2*unit);
+  if(d.v){protect(Math.min(d.x,cx)-lane,d.y-th,Math.max(d.x,cx)+lane,d.y+th,'door');protect(cx-lane,Math.min(d.y,cy)-lane,cx+lane,Math.max(d.y,cy)+lane,'walk');}
+  else{protect(d.x-th,Math.min(d.y,cy)-lane,d.x+th,Math.max(d.y,cy)+lane,'door');protect(Math.min(d.x,cx)-lane,cy-lane,Math.max(d.x,cx)+lane,cy+lane,'walk');}
+ }
+ for(const a of components.windows.filter(v=>v.roomKey===b.key)){const depth=8*unit;if(a.v)protect(a.c-depth,a.l-gap,a.c+depth,a.h+gap,'window');else protect(a.l-gap,a.c-depth,a.h+gap,a.c+depth,'window');}
+ const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(b.node.n||'').length))),tw=Math.min(w-8,fs*Array.from(b.node.n||'').length+12),ly=y+h-Math.min(15,h*.22);
+ protect(cx-tw/2,ly-fs*.86,cx+tw/2,ly-fs*.86+fs+5,'label');protect(x+w-17,y+3,x+w-3,y+17,'marker');
+ for(const kind of houseFurnitureSets[k]){
+  const [baseW,baseH,mode]=houseFurnitureCatalog[kind],candidates=[];
+  for(const factor of [1,.84,.70])for(const angle of [0,90]){
+   const aw=baseW*unit*factor,ah=baseH*unit*factor,fw=angle?ah:aw,fh=angle?aw:ah;
+   if(fw>w-2*margin||fh>h-2*margin)continue;
+   const left=x+margin,right=x+w-margin-fw,top=y+margin,bottom=y+h-margin-fh;
+   for(let i=0;i<=5;i++)for(let j=0;j<=5;j++){
+    if(mode==='wall'&&i!==0&&i!==5&&j!==0&&j!==5)continue;
+    const a={kind,x:left+(right-left)*i/5,y:top+(bottom-top)*j/5,w:fw,h:fh,angle};
+    if(reserved.some(v=>furnitureOverlap(a,v,.6*unit))||items.some(v=>furnitureOverlap(a,v,gap)))continue;
+    const ax=a.x+fw/2,ay=a.y+fh/2,edge=Math.min(a.x-x,y+h-a.y-fh,a.y-y,x+w-a.x-fw),anchor=items.find(v=>['desk','dining','table','workbench'].includes(v.kind));
+    let cost=(1-factor)*55+(mode==='wall'?edge/unit*1.5:Math.hypot(ax-cx,ay-cy)/unit*.10)+r()*2;
+    if(kind==='chair'&&anchor)cost+=Math.abs(Math.hypot(ax-anchor.x-anchor.w/2,ay-anchor.y-anchor.h/2)/unit-21)*1.4;
+    if(mode==='wall'&&kind!=='plant'){const hwall=Math.min(a.y-y,y+h-a.y-fh),vwall=Math.min(a.x-x,x+w-a.x-fw);if((hwall<=vwall)!==(angle===0))cost+=2.5;}
+    candidates.push({a,cost});
+   }
+  }
+  candidates.sort((a,b)=>a.cost-b.cost);if(candidates.length)items.push(candidates[0].a);
+ }
+ return {items,reserved,unit};
+}
+function houseDetails(b,k,seed,p,components,detail=true){
+ const renderer=worldRenderer();
+ if(b.role!=='room')return detail?renderer.houseDetails(b,k,seed):'';
+ if(!p||!components)return '';
+ const plan=houseFurniturePlan(b,k,seed,p,components),f=v=>Math.round(v*1000)/1000;
+ return '<g class="pm-house-furniture">'+plan.items.map(a=>{
+  const body=renderer.furnitureObject?.(a.kind,detail)||'<rect x="2" y="2" width="96" height="96" rx="5" fill="#b6a58a" stroke="#85755d" stroke-width="3"/>';
+  return '<g class="pm-furniture-object pm-furniture-'+a.kind+'" transform="translate('+f(a.x+a.w/2)+' '+f(a.y+a.h/2)+') rotate('+a.angle+') scale('+f((a.angle?a.h:a.w)/100)+' '+f((a.angle?a.w:a.h)/100)+') translate(-50 -50)">'+body+'</g>';
+ }).join('')+'</g>';
+}
 /* Shared architectural components, independent of the painting pack.
    Split coincident room edges at all junctions, then cut real openings.
    No inferred window or threshold is persisted as a story location. */
@@ -1063,8 +1111,8 @@ function houseComponents(p){
  }
  return {walls,openings,windows,columns};
 }
-function houseComponentArt(p){
- const plan=houseComponents(p),palette=worldRenderer().houseStructure?.()||{exterior:'#756b57',interior:'#8b7b63',court:'#a2a78a',window:'#92a9a2',frame:'#87785f',column:'#a48b66'},f=v=>Math.round(v*1000)/1000;
+function houseComponentArt(p,plan=houseComponents(p)){
+ const palette=worldRenderer().houseStructure?.()||{exterior:'#756b57',interior:'#8b7b63',court:'#a2a78a',window:'#92a9a2',frame:'#87785f',column:'#a48b66'},f=v=>Math.round(v*1000)/1000;
  const path=(v,c,l,h)=>v?'M'+f(c)+' '+f(l)+'V'+f(h):'M'+f(l)+' '+f(c)+'H'+f(h);
  let art='<g class="pm-house-structure" pointer-events="none">';
  for(const w of plan.walls){const thick=w.kind==='exterior'?5.2:w.kind==='court-edge'?1.3:2.7,col=w.kind==='exterior'?palette.exterior:w.kind==='court-edge'?palette.court:palette.interior;art+='<g class="pm-house-wall pm-house-wall-'+w.kind+'">'+line(path(w.v,w.c,w.l,w.h),col,thick)+'</g>';}
@@ -1083,7 +1131,7 @@ function houseComponentArt(p){
  return art+'</g>';
 }
 function paintHouse(m,p=housePlan(m)){
- const seed=m.seed||m.name,dense=p.rooms.length>(artQuality==='light'?12:artQuality==='fine'?64:48);
+ const seed=m.seed||m.name,dense=p.rooms.length>(artQuality==='light'?12:artQuality==='fine'?64:48),components=houseComponents(p);
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
  if(!p.rooms.length)return s;
  // The building is composed of real adjoining floor regions, with no enclosing decorative rectangle.
@@ -1098,9 +1146,9 @@ function paintHouse(m,p=housePlan(m)){
   if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#'+(palette.pattern||'wood')+')" opacity=".18"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
   const style=court?'garden':pass?'passage':n?k:'room';
-  s+='<g class="pm-scenery">';if(!dense)s+=houseDetails(b,style,seed);
+  s+='<g class="pm-scenery">';if(!dense)s+=houseDetails(b,style,seed,p,components);
   else {s+='<g class="pm-room-simple">';if(court){if(w>30&&h>30)s+=tree(cx,cy,Math.min(.8,w/70,h/70));}
-  else if(!pass&&w>27&&h>23){const fw=Math.min(w*.35,32),fh=Math.min(h*.23,18);s+='<rect x="'+(x+w*.13)+'" y="'+(y+h*.16)+'" width="'+fw+'" height="'+fh+'" rx="1" fill="#b49b79" stroke="#857252" stroke-width=".7"/><path d="M'+(x+w*.13)+' '+(y+h*.16+fh/2)+'h'+fw+'" fill="none" stroke="#e4d4b4" stroke-width=".7"/>';}
+  else if(!pass)s+=houseDetails(b,style,seed,p,components,false);
   s+='</g>';if(n)s+='<g class="pm-room-detail"></g>';}
   s+='</g></g>';
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
@@ -1111,7 +1159,7 @@ function paintHouse(m,p=housePlan(m)){
   s+='</g>';
  }
  // Structural walls and openings are always visible, even in dense mode.
- s+=houseComponentArt(p);
+ s+=houseComponentArt(p,components);
  // Highlight only recorded connections along the generated circulation graph.
  const edges=new Map(p.rooms.map(b=>[b.key,[]])),byKey=new Map(p.rooms.map(b=>[b.key,b]));
  for(const d of p.doors)if(d.b){edges.get(d.a).push([d.b,d]);edges.get(d.b).push([d.a,d]);}
@@ -1255,7 +1303,7 @@ function updateMapSelection(m,force=false){
  for(const id of ids){const g=paintedNodes.get(id);if(!g)continue;const sel=id===selected,cur=id===m.current,was=g.classList.contains('pm-selected')||g.classList.contains('pm-current');
   g.classList.toggle('pm-selected',sel);g.classList.toggle('pm-current',cur);g.setAttribute('aria-pressed',String(sel));
   const detail=g.querySelector('.pm-room-detail'),b=paintedRooms.get(id);
-  if(detail&&b){if((sel||cur)&&(!was||!detail.hasChildNodes())){const style=b.role==='court'?'garden':b.role==='corridor'||b.role==='gate'?'passage':roomStyle(b.node);detail.innerHTML=artTone(houseDetails(b,style,m.seed||m.name));}else if(!sel&&!cur&&detail.hasChildNodes())detail.replaceChildren();}
+  if(detail&&b){if((sel||cur)&&(!was||!detail.hasChildNodes())){const style=b.role==='court'?'garden':b.role==='corridor'||b.role==='gate'?'passage':roomStyle(b.node);detail.innerHTML=artTone(houseDetails(b,style,m.seed||m.name,paintedDisplay,houseComponents(paintedDisplay)));}else if(!sel&&!cur&&detail.hasChildNodes())detail.replaceChildren();}
  }
  paintedSelection=selected;paintedCurrent=m.current;
 }

@@ -1,0 +1,11 @@
+{
+  "display_name": "丹青輿圖 · PurrMap",
+  "loading_order": 80,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "PurrMap",
+  "version": "0.5.0",
+  "homePage": "https://github.com/Manon989/ST-PurrMap"
+}

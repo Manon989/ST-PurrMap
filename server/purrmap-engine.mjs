@@ -313,7 +313,7 @@ function makeCacheStore(fs,filename){
   if(disk.has(k)){const v=disk.get(k);touch(disk,k,v,DISK_LIMIT);touch(memory,k,v,MEM_LIMIT);return {data:v,source:'disk'};}
   return null;
  }
- async function put(k,v){if(!valid(k,v))return;touch(memory,k,v,MEM_LIMIT);if(Buffer.byteLength(JSON.stringify(v))>ENTRY_LIMIT)return;touch(disk,k,v,DISK_LIMIT);await flush();}
+ async function put(k,v){if(!valid(k,v))return;touch(memory,k,v,MEM_LIMIT);if(!diskReady||Buffer.byteLength(JSON.stringify(v))>ENTRY_LIMIT)return;touch(disk,k,v,DISK_LIMIT);await flush();}
  async function clear(){memory.clear();disk.clear();bytes=0;if(!diskReady)return;try{await fs.unlink(filename);error=false;}catch(e){if(e.code!=='ENOENT'){error=true;throw e;}}}
  function stats(){return {memoryEntries:memory.size,memoryLimit:MEM_LIMIT,diskEntries:disk.size,diskLimit:DISK_LIMIT,diskBytes:bytes,diskByteLimit:BYTE_LIMIT,diskReady:diskReady&&!error};}
  return {load,get,put,clear,stats};
@@ -334,7 +334,7 @@ export async function init(router){
   // Custom header and same-origin checks complement SillyTavern's own CSRF middleware.
   if(!sameOrigin(req)||req.get('x-purrmap-action')!=='clear-cache')return res.status(403).json({error:'same-origin only'});
   if(pending||clearing||stopped)return res.status(409).json({error:'engine busy'});
-  clearing=true;try{await cache.clear();return res.json(status());}catch{return res.status(503).json({error:'cache clear failed'});}finally{clearing=false;}
+  clearing=true;try{await cache.clear();}catch{return res.status(503).json({error:'cache clear failed'});}finally{clearing=false;}return res.json(status());
  });
  const handle=kind=>async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.

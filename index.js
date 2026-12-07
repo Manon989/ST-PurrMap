@@ -1,5 +1,5 @@
 import {choosePreview} from './bridge.js';
-import {prefixes,stamp,same,reconcile,checkpoint,worldPath,clone} from './timeline.js';
+import {prefixes,stamp,same,reconcile,checkpoint,worldPath,clone,historyIndex,historySnapshot} from './timeline.js';
 // ST-PurrMap 0.5 — isolated map panel, chat-specific metadata.
 const KEY='purrmap_v02';
 const url=new URL('./map.html?embedded=1',import.meta.url).href;
@@ -70,10 +70,18 @@ function selectRecent(rows,budget){const out=[];let length=0,complete=true;for(l
 let aiRunning=false;
 window.addEventListener('message',async e=>{
  if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin)return;
- const data=e.data;if(!['purrmap:collect','purrmap:generate'].includes(data?.type))return;
+ const data=e.data;if(!['purrmap:collect','purrmap:generate','purrmap:history-index','purrmap:history-read'].includes(data?.type))return;
  const c=ctx(),key=openedChat,current=frame;if(!key||chatKey(c)!==key)return;
  const reply=(ok,value)=>{if(frame===current&&openedChat===key&&chatKey(ctx())===key)current.contentWindow.postMessage({type:'purrmap:ai-result',id:data.id,ok,...(ok?{value}:{error:String(value)})},location.origin);};
  try{
+ if(data.type==='purrmap:history-index'||data.type==='purrmap:history-read'){
+  if(writing)throw Error('地图正在保存，请重新打开历史');
+  const p=prefixes(c.chat),now=stamp(p);if(!same(data.stamp,now))throw Error('剧情版本已变化，请重新打开历史');
+  const j=c.chatMetadata[J];
+  if(data.type==='purrmap:history-index'){reply(true,{stamp:now,items:historyIndex(j,p)});return;}
+  const snapshot=historySnapshot(j,p,data.wanted);if(!snapshot)throw Error('该历史检查点已经不存在或不属于当前剧情分支');
+  reply(true,{stamp:now,selected:data.wanted,state:snapshot});return;
+ }
  if(data.type==='purrmap:collect'){
   const full=data.budget==='full',count=Math.max(1,Math.min(200,Math.floor(Number(data.count)||20))),chat=Array.isArray(c.chat)?c.chat:[];
   const currentPrefixes=prefixes(chat);const since=data.since;const incremental=since&&Number.isInteger(since.n)&&since.n>=0&&currentPrefixes[since.n]===since.h;const eligible=chat.map((m,i)=>({m,i})).filter(({m,i})=>!m.is_system&&typeof m.mes==='string'&&m.mes.trim()&&(!incremental||i>=since.n));const recent=eligible.slice(-count);

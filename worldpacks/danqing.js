@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.3.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.4.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -60,7 +60,9 @@ function paintedRoof(x,y,w,h,theta,style,variant){
 function mapSymbol(n){
  const t=n.t||'',roof=(x,y,w,h)=>`<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-2" width="${w}" height="${h}" fill="#d8c4a0" stroke="#827459" stroke-width="1"/><path d="M${-w/2-5} 0Q${-w/3} -4 0 ${-w*.45}Q${w/3} -4 ${w/2+5} 0L${w/2+2} 3H${-w/2-2}Z" fill="#74866b" stroke="#52654f" stroke-width="1"/><path d="M-3 ${h-2}v-${h-5}h6v${h-5}" fill="#958363"/></g>`;
  if(t==='都城')return `<rect x="-23" y="-9" width="46" height="24" rx="2" fill="#c5b99a" stroke="#746b53"/><path d="M-23 -7v-5h6v5h6v-5h6v5m10 0v-5h6v5h6v-5h6v5" stroke="#746b53" stroke-width="2" fill="none"/>`+roof(0,-10,20,22)+roof(-17,1,9,10)+roof(17,1,9,10);
- if(/州城|城镇|城鎮|城门|城門|楼馆|樓館|居所/.test(t))return roof(-9,0,15,12)+roof(8,-6,18,17);
+ if(t==='州城')return '<path d="M-25 15V-5L0 -15 25 -5V15Z" fill="#d6c7a4" stroke="#8b8063" stroke-width="1"/>'+roof(-14,1,11,10)+roof(0,-10,21,22)+roof(15,2,12,11);
+ if(/城镇|城鎮/.test(t))return roof(-16,4,10,9)+roof(-5,-6,15,17)+roof(10,0,14,13)+roof(20,6,8,8);
+ if(/城门|城門|楼馆|樓館|居所/.test(t))return roof(-9,0,15,12)+roof(8,-6,18,17);
  if(/村落|街市|街道/.test(t))return roof(-13,1,12,10)+roof(0,-6,15,13)+roof(13,2,11,9);
  if(/山地/.test(t))return `<path d="M-24 12L-11 -16L0 -3L9 -22L24 12Z" fill="#8a9d7b" stroke="#718369"/><path d="M-11 -16L-7 4L0 -3M9 -22L10 3L17 0" fill="none" stroke="#e7e2cb" stroke-width="1.5"/>`;
  if(/港口|水域/.test(t))return `<path d="M-24 9q8 -7 16 0t16 0t16 0M-19 14q8 -5 16 0t16 0" fill="none" stroke="#80a49c" stroke-width="2"/><path d="M-14 1H16L9 8H-6Z" fill="#9f8967" stroke="#79694e"/><path d="M0 0V-20L12 -2Z" fill="#e8dfc1" stroke="#8a8063"/>`;
@@ -328,6 +330,30 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[]){
  return out;
 }
 
+
+function landscapeDetails(m,p,data){
+ if(!data.heightfield)return '';
+ const {W,H,nodes}=p,{cols,rows,values,scale}=data.heightfield,seed=m.seed||m.name,r=rng(seed+'/landscape-details'),q=getQuality(),span=Math.min(W/800,H/600);
+ const at=(i,j)=>values[Math.max(0,Math.min(rows-1,j))*cols+Math.max(0,Math.min(cols-1,i))]/scale;
+ const fmt=v=>Math.round(v*10)/10,xy=(x,y)=>fmt(x)+' '+fmt(y),near=(x,y,d)=>nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d*span);
+ const water=[];for(const river of data.rivers)for(let i=0;i<river.points.length;i+=2)water.push([river.points[i]*W/1000,river.points[i+1]*H/1000]);
+ const lakes=data.lakes.map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
+ const wet=(x,y,d)=>water.some(a=>Math.hypot(x-a[0],y-a[1])<d*span)||lakes.some(a=>{let inPoly=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if(Math.hypot(x-u[0],y-u[1])<d*span)return true;if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])inPoly=!inPoly;}return inPoly;});
+ const groups={grass:[],sand:[],rock:[],field:[]},chosen=[],cap=q==='light'?42:q==='fine'?125:80;
+ const samples=[];for(let j=3;j<rows-3;j+=3)for(let i=3;i<cols-3;i+=3){const x=(i+(r()-.5)*2)/(cols-1)*W,y=(j+(r()-.5)*2)/(rows-1)*H,h=at(i,j),slope=Math.hypot(at(i+1,j)-at(i-1,j),at(i,j+1)-at(i,j-1));samples.push({x,y,h,slope,key:r()});}
+ samples.sort((a,b)=>a.key-b.key);
+ for(const {x,y,h,slope} of samples){if(chosen.length>=cap)break;if(x<24*span||x>W-24*span||y<24*span||y>H-24*span||near(x,y,35)||wet(x,y,15)||chosen.some(a=>Math.hypot(x-a.x,y-a.y)<26*span))continue;
+  if(h>.38)continue;const town=nodes.some(n=>['settlement','hilltown'].includes(n.terrainRole)&&Math.hypot(x-n.x,y-n.y)<100*span);
+  const local=rng(seed+'/detail/'+Math.round(x)+'/'+Math.round(y)),type=town&&h<.15&&slope<.06&&local()<.48?'field':h>.17&&slope>.045?'rock':local()<.24?'sand':'grass';
+  chosen.push({x,y});const z=span*(.7+local()*.7),g=groups[type];
+  if(type==='field'){const w=10*z,h=7*z;g.push('<g transform="translate('+xy(x,y)+') rotate('+Math.round(local()*38-19)+')"><path d="M'+xy(-w,-h)+'H'+fmt(w)+'V'+fmt(h)+'H'+fmt(-w)+'Z" fill="#d0d1a3" stroke="#a9aa80" stroke-width=".6"/><path d="'+[1,2,3].map(i=>'M'+xy(-w+i*w/2,-h)+'V'+fmt(h)).join('')+'" stroke="#a9aa80" fill="none" stroke-width=".65"/></g>');}
+  else if(type==='rock'){g.push('<g transform="translate('+xy(x,y)+') scale('+z+')"><path d="M-9 3L-5 -4 0 -6 4 1 8 -2 11 4Z" fill="#b8b9a1" stroke="#8c957c" stroke-width=".7"/><path d="M0 -6L-1 2M4 1L8 4" stroke="#7d8b77" fill="none" stroke-width=".65"/></g>');}
+  else if(type==='sand'){g.push('<path d="M'+xy(x-10*z,y)+'q'+xy(5*z,-2*z)+' '+xy(10*z,0)+'t'+xy(10*z,0)+'M'+xy(x-5*z,y+4*z)+'q'+xy(4*z,-1*z)+' '+xy(9*z,0)+'" stroke="#b7a581" opacity=".55" fill="none" stroke-width="'+fmt(.8*span)+'"/>');}
+  else{g.push('<path d="M'+xy(x-3*z,y+3*z)+'q'+xy(1*z,-5*z)+' '+xy(-2*z,-8*z)+'M'+xy(x,y+3*z)+'q'+xy(0,-5*z)+' '+xy(2*z,-9*z)+'M'+xy(x+3*z,y+3*z)+'q'+xy(2*z,-4*z)+' '+xy(6*z,-6*z)+'" stroke="#8e9c72" fill="none" opacity=".68" stroke-width="'+fmt(.85*span)+'" stroke-linecap="round"/>');}
+ }
+ return Object.entries(groups).map(([k,v])=>'<g class="pm-landscape-'+k+'">'+v.join('')+'</g>').join('');
+}
+
 function paintTerrain(m,p,data){
  const {W,H}=p,seed=m.seed||m.name,r=rng(seed+'/terrain-v2-art');
  const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
@@ -336,6 +362,7 @@ function paintTerrain(m,p,data){
  // Closed contour bands use the same field as slope strokes, mountains and waterways.
  let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
  if(data.heightfield){
+  s+=landscapeDetails(m,p,data);
   s+='<g class="pm-illustrated-relief">'+terrainPainter(data.heightfield,W,H,getQuality(),seed,p.nodes,data.rivers,data.lakes)+'</g>';
  }else{
  const land=atlasBlob(W/2,H/2,W*.48,H*.46,r,36);
@@ -356,8 +383,8 @@ function paintTerrain(m,p,data){
    s+=tree(tx,ty,(.23+scale*.004)*(j? .64+local()*.36:1),j?Math.floor(local()*3):data.art?.forest[i]);}
  }
  // Paths are derived from the catchment network; no independently drawn random river.
- for(const a of data.lakes){s+='<path d="'+path(a)+'Z" fill="#a9c2b7" stroke="#799b8c" stroke-width="1.5" stroke-linejoin="round"/>';}
- for(const river of data.rivers){const d=path(river.points),w=river.width*.75;s+=line(d,'#78998b',w+1.2)+line(d,'#a8c6b7',w);}
+ for(const a of data.lakes){const d=path(a)+'Z';s+='<path d="'+d+'" fill="#a9c2b7" stroke="#c9cfaa" stroke-width="5" stroke-linejoin="round"/><path d="'+d+'" fill="url(#pm-hatch-water)" stroke="#799b8c" stroke-width="1.2" stroke-linejoin="round"/>';}
+ for(const river of data.rivers){const d=path(river.points),w=river.width*.75;s+=line(d,'#c5cba4',w+4)+line(d,'#78998b',w+1.2)+line(d,'#a8c6b7',w);}
  // Keep a geographic boundary treatment for named districts, not an asserted border.
  for(const n of p.nodes.filter(n=>/地区|地區|州城/.test(n.t)).slice(0,16)){const q=atlasBlob(n.x,n.y,42+r()*22,32+r()*18,r,12);s+='<polygon points="'+q.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#a39876" stroke-width="1" stroke-dasharray="4 5"/>';}
  return s;

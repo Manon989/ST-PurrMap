@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.9.6',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.9.7',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -406,15 +406,17 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
  const clear=(x,y)=>!protectedNodes.some(n=>Math.hypot(n.x-x,n.y-y)<34*span)&&!water.some(p=>Math.hypot(p[0]-x,p[1]-y)<11*span)&&!inLake(x,y);
  // Conservative complete drawing bounds, including peaks, curves and foothills.
  const safeBox=(x0,y0,x1,y1)=>!protectedNodes.some(n=>n.x+29*span>x0&&n.x-29*span<x1&&n.y+34*span>y0&&n.y-30*span<y1)&&!water.some(p=>p[0]+7*span>x0&&p[0]-7*span<x1&&p[1]+7*span>y0&&p[1]-7*span<y1)&&!polys.some(p=>p.some(q=>q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1))&&!inLake((x0+x1)/2,(y0+y1)/2);
- const bounds=a=>[a.x-a.w*1.35,a.topY-4*span,a.x+a.w*1.35,a.footY+14*span];
+ const bounds=a=>[a.x-a.w*1.35,a.topY-Math.max(4*span,a.hh*.15),a.x+a.w*1.35,a.footY+14*span];
  const safeFace=a=>safeBox(...bounds(a));
  const candidates=[];
  // Directional curvature highlights crests (not all high points equally).
  for(let j=3;j<rows-3;j+=2)for(let i=3;i<cols-3;i+=2){
   const x=i/(cols-1),y=j/(rows-1),h=sample(x,y);if(h<threshold)continue;
   const a=rough(x,y),dx=2/(cols-1),dy=2/(rows-1),ridge=Math.max(0,a-(rough(x-dx,y)+rough(x+dx,y))/2,a-(rough(x,y-dy)+rough(x,y+dy))/2,a-(rough(x-dx,y-dy)+rough(x+dx,y+dy))/2);
-  const px=x*W,py=y*H;if(!clear(px,py))continue;
-  candidates.push({x:px,y:py,h,score:h*.40+ridge*2.8+r()*.12+(composition?.at(px,py)||0)*.07});
+  const px=x*W,py=y*H;if(!clear(px,py)||biomeAt(climate,W,H,px,py)==='sea')continue;
+  const around=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].map(([u,v])=>sample((px+u*34*span)/W,(py+v*34*span)/H));
+  const relief=Math.max(0,h-around.reduce((a,b)=>a+b,0)/around.length),slope=Math.max(...around,h)-Math.min(...around,h);
+  candidates.push({x:px,y:py,h,relief,slope,score:h*.40+ridge*2.8+r()*.12+(composition?.at(px,py)||0)*.07});
  }
  candidates.sort((a,b)=>b.score-a.score);
  const max=quality==='light'?32:quality==='fine'?72:52,spacing=(quality==='light'?32:quality==='fine'?24:28)*span,peaks=[];
@@ -452,14 +454,27 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   const mean=chain.reduce((s,p)=>s+p.y,0)/chain.length,far=mean/H<.45;
   const main=chain.reduce((a,b)=>a.h>b.h?a:b),family=Math.floor(local()*4);
   const rawFaces=chain.map((a,i)=>{
-   const principal=a===main,kind=principal?'spire':a.h<maxH*.38?'hill':(['ridge','crag','hill','spire'][(family+i)%4]);
-   const ratio=kind==='hill'?.36:kind==='ridge'?.66:kind==='crag'?.52:1;
-   const h=(22+Math.min(1.3,a.h)*43+local()*12)*span*ratio*(principal?1.08:.76+local()*.24),w=(20+Math.min(1.3,a.h)*12+local()*10)*span*(kind==='hill'?1.16:kind==='ridge'?1.30:kind==='crag'?.68:.78);
-   return {...a,kind,w,hh:h,topX:a.x+(local()-.5)*w*.45,topY:a.y-h,footY:a.y+(5+local()*7)*span};
+   const principal=a===main,biome=biomeAt(climate,W,H,a.x,a.y),snow=alpineCover(climate,W,H,a.x,a.y);
+   const shapeR=rng(seed+'/form/'+Math.round(a.x)+'/'+Math.round(a.y)),v=shapeR();
+   // Explicit nearby text is needed for karst-inspired morphology; climate alone cannot establish rock type.
+   const karst=nodes.some(n=>/喀斯特|峰林|峰丛|峰叢|石灰岩|岩溶/.test(String(n.n||'')+' '+String(n.d||''))&&Math.hypot(n.x-a.x,n.y-a.y)<120*span);
+   let kind;
+   if(karst&&a.slope>.055&&a.h>=.20&&snow<.12)kind='tower';
+   else if(snow>=.12&&a.h>=Math.max(.34,maxH*.49))kind='alpine';
+   else if(biome==='desert')kind=a.relief<.035&&a.slope<.12?'mesa':a.slope>.23?'crag':'badland';
+   else if(a.h<maxH*.40||a.slope<.045)kind='hill';
+   else if(['tropical','wetland'].includes(biome))kind=a.slope>.13&&a.relief>.035?'escarpment':v<.55?'hill':'ridge';
+   else if(biome==='steppe')kind=a.slope<.105?'hill':v<.65?'ridge':'crag';
+   else if(biome==='snow')kind=a.slope>.12?'crag':'ridge';
+   else kind=a.slope>.15&&a.relief>.045?'spire':v<.42?'ridge':v<.73?'hill':'crag';
+   const proportions={hill:[.43,1.34],ridge:[.68,1.24],crag:[.67,.82],spire:[1,.78],mesa:[.57,1.14],badland:[.55,1.05],tower:[1.02,.48],alpine:[1.08,.98],escarpment:[.87,1.04]}[kind];
+   const h=(22+Math.min(1.3,a.h)*43+local()*12)*span*proportions[0]*(principal?1.08:.76+local()*.24),w=(20+Math.min(1.3,a.h)*12+local()*10)*span*proportions[1];
+   return {...a,kind,w,hh:h,topX:a.x+(local()-.5)*w*.38,topY:a.y-h,footY:a.y+(5+local()*7)*span};
   });
   const faces=rawFaces.filter(safeFace);
   if(!faces.length)continue;
   // Back slope: a single connected outline with distinct sharp summits.
+  const conventional=faces.every(a=>['ridge','spire','alpine','crag'].includes(a.kind));
   const first=faces[0],last=faces.at(-1),outline=[[first.x-first.w,first.footY]];
   for(let i=0;i<faces.length;i++){const a=faces[i],b=faces[i+1];outline.push([a.topX-a.w*.67,a.topY+a.hh*.62],[a.topX-a.w*.36,a.topY+a.hh*.30],[a.topX-a.w*.15,a.topY+a.hh*.12],[a.topX,a.topY],[a.topX+a.w*.17,a.topY+a.hh*.26],[a.topX+a.w*.42,a.topY+a.hh*.50]);
    if(b){const gap=b.topX-a.topX; // clamp intermediate vertices to monotone x
@@ -477,7 +492,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   out+='<g class="pm-ink-range" opacity="'+opacity+'">';
   // A secondary silhouette extends the existing ridge, rather than inventing
   // unrelated mountains. Keep it within the same conservative protection test.
-  if(airy&&faces.length===rawFaces.length&&depth<.55&&safeBox(whole[0]-4*span,whole[1]-14*span,whole[2]+4*span,whole[3])){
+  if(airy&&conventional&&faces.length===rawFaces.length&&depth<.55&&safeBox(whole[0]-4*span,whole[1]-14*span,whole[2]+4*span,whole[3])){
    const shadow=faces.map(a=>[a.topX,a.topY-(6+Math.min(8,a.hh*.12))*span]),rim=[[first.x-first.w,first.footY-5*span]];
    for(let k=0;k<shadow.length;k++){const a=shadow[k],b=faces[k];rim.push([a[0]-b.w*.46,a[1]+b.hh*.46],a,[a[0]+b.w*.4,a[1]+b.hh*.38]);}
    rim.push([last.x+last.w,last.footY-5*span]);
@@ -487,11 +502,11 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   }
   const votes=new Map();for(const a of faces){const b=biomeAt(climate,W,H,a.x,a.y);if(b!=='sea')votes.set(b,(votes.get(b)||0)+1);}
   const rangeBiome=[...votes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||'temperate',rangePalette=biomePalette[rangeBiome];
-  if(faces.length===rawFaces.length&&safeBox(...whole))out+='<path d="'+silhouette+'" fill="'+(rangePalette?.base||(far?'#bdcbb0':'#9db995'))+'" stroke="'+(far?'#8a9e85':'#5d7961')+'" stroke-width="'+fmt(.8*span)+'" stroke-linejoin="round"/>';
+  if(conventional&&faces.length===rawFaces.length&&safeBox(...whole))out+='<path d="'+silhouette+'" fill="'+(rangePalette?.base||(far?'#bdcbb0':'#9db995'))+'" stroke="'+(far?'#8a9e85':'#5d7961')+'" stroke-width="'+fmt(.8*span)+'" stroke-linejoin="round"/>';
   // Independently protected saddles reconnect consecutive safe peaks.
   for(let i=1;i<rawFaces.length;i++){
    const a=rawFaces[i-1],b=rawFaces[i];
-   if(!faces.includes(a)||!faces.includes(b))continue;
+   if(!faces.includes(a)||!faces.includes(b)||a.kind==='tower'||b.kind==='tower')continue;
    const x0=a.x,x1=b.x,mid=(x0+x1)/2,y0=a.footY,y1=b.footY,baseY=(y0+y1)/2,crest=baseY-Math.min(a.hh,b.hh)*.30;
    if(x1<=x0||!safeBox(x0,Math.min(crest-3*span,y0-a.hh*.32,y1-b.hh*.32),x1,Math.max(y0,y1)+5*span))continue;
    if([.2,.4,.6,.8].some(t=>sample((a.x+(b.x-a.x)*t)/W,(a.y+(b.y-a.y)*t)/H)<threshold*.78))continue;
@@ -505,7 +520,12 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
    const leftEdge=[[x-w*.18,y+h*.19],[x-w*.38,y+h*.37],[x-w*.45,y+h*.52]];
    const rightEdge=[[x+w*.15,y+h*.25],[x+w*.39,y+h*.44],[x+w*.45,y+h*.64]];
    const type=a.kind;
-   const profile=type==='hill'?'M'+pt(...left)+'Q'+pt(x-w*.70,y+h*.35)+' '+pt(x-w*.23,y+h*.13)+'Q'+pt(x+w*.14,y-h*.12)+' '+pt(x+w*.43,y+h*.32)+'Q'+pt(x+w*.62,y+h*.65)+' '+pt(...right)+'Q'+pt(fx,fy+8*span)+' '+pt(...left)+'Z':
+   const profile=type==='mesa'?'M'+pt(...left)+'L'+pt(x-w*.56,y+h*.57)+'L'+pt(x-w*.46,y+h*.46)+'L'+pt(x-w*.36,y+h*.12)+'L'+pt(x-w*.25,y+h*.04)+'L'+pt(x+w*.28,y)+'L'+pt(x+w*.43,y+h*.12)+'L'+pt(x+w*.46,y+h*.43)+'L'+pt(x+w*.64,y+h*.66)+'L'+pt(...right)+'Q'+pt(fx,fy+5*span)+' '+pt(...left)+'Z':
+    type==='badland'?'M'+pt(...left)+'L'+pt(x-w*.54,y+h*.55)+'L'+pt(x-w*.34,y+h*.25)+'L'+pt(x-w*.20,y+h*.45)+'L'+pt(x,y)+'L'+pt(x+w*.19,y+h*.42)+'L'+pt(x+w*.36,y+h*.23)+'L'+pt(x+w*.59,y+h*.65)+'L'+pt(...right)+'Q'+pt(fx,fy+5*span)+' '+pt(...left)+'Z':
+    type==='tower'?'M'+pt(...left)+'Q'+pt(x-w*.50,y+h*.84)+' '+pt(x-w*.36,y+h*.62)+'L'+pt(x-w*.31,y+h*.22)+'Q'+pt(x-w*.29,y+h*.02)+' '+pt(x,y)+'Q'+pt(x+w*.29,y-h*.03)+' '+pt(x+w*.34,y+h*.24)+'L'+pt(x+w*.40,y+h*.70)+'Q'+pt(x+w*.56,fy-4*span)+' '+pt(...right)+'Q'+pt(fx,fy+5*span)+' '+pt(...left)+'Z':
+    type==='alpine'?'M'+pt(...left)+'L'+pt(x-w*.54,y+h*.42)+'L'+pt(x-w*.33,y+h*.20)+'L'+pt(x-w*.17,y+h*.33)+'L'+pt(x,y)+'L'+pt(x+w*.18,y+h*.15)+'L'+pt(x+w*.28,y+h*.08)+'L'+pt(x+w*.42,y+h*.40)+'L'+pt(x+w*.59,y+h*.57)+'L'+pt(...right)+'Q'+pt(fx,fy+6*span)+' '+pt(...left)+'Z':
+    type==='escarpment'?'M'+pt(...left)+'Q'+pt(x-w*.60,y+h*.62)+' '+pt(x-w*.38,y+h*.23)+'L'+pt(x-w*.15,y)+'L'+pt(x+w*.24,y+h*.08)+'L'+pt(x+w*.29,y+h*.53)+'L'+pt(x+w*.48,y+h*.72)+'L'+pt(...right)+'Q'+pt(fx,fy+6*span)+' '+pt(...left)+'Z':
+    type==='hill'?'M'+pt(...left)+'Q'+pt(x-w*.70,y+h*.35)+' '+pt(x-w*.23,y+h*.13)+'Q'+pt(x+w*.14,y-h*.12)+' '+pt(x+w*.43,y+h*.32)+'Q'+pt(x+w*.62,y+h*.65)+' '+pt(...right)+'Q'+pt(fx,fy+8*span)+' '+pt(...left)+'Z':
     type==='ridge'?'M'+pt(...left)+'L'+pt(x-w*.55,y+h*.49)+'L'+pt(x-w*.26,y+h*.28)+'L'+pt(x-w*.12,y+h*.32)+'L'+pt(x,y)+'L'+pt(x+w*.22,y+h*.18)+'L'+pt(x+w*.39,y+h*.11)+'L'+pt(x+w*.59,y+h*.47)+'L'+pt(...right)+'Q'+pt(fx,fy+8*span)+' '+pt(...left)+'Z':
     type==='crag'?'M'+pt(...left)+'L'+pt(x-w*.32,y+h*.46)+'L'+pt(x-w*.25,y+h*.12)+'L'+pt(x-w*.05,y)+'L'+pt(x+w*.25,y+h*.06)+'L'+pt(x+w*.30,y+h*.54)+'L'+pt(...right)+'Q'+pt(fx,fy+5*span)+' '+pt(...left)+'Z':
     'M'+pt(x,y)+leftEdge.map(a=>'L'+pt(...a)).join('')+'Q'+pt(fx-w*.64,y+h*.84)+' '+pt(...left)+'Q'+pt(fx,fy+10*span)+' '+pt(...right)+rightEdge.slice().reverse().map(a=>'L'+pt(...a)).join('')+'Z';
@@ -519,10 +539,21 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
    if(snow>=.12&&type!=='hill'){
     const capY=y+h*(.14+snow*.24);out+='<path class="pm-snowcap" data-snow="'+fmt(snow*100)+'" data-y="'+fmt(a.y/H)+'" d="M'+pt(x-w*.7,y-h*.12)+'H'+fmt(x+w*.8)+'V'+fmt(capY)+'L'+pt(x+w*.34,capY-h*.09)+'L'+pt(x+w*.19,capY+h*.12)+'L'+pt(x,capY-h*.08)+'L'+pt(x-w*.24,capY+h*.10)+'L'+pt(x-w*.52,capY-h*.06)+'Z" fill="#f0eee3" opacity=".94"/>';
    }
+   // Shape-specific brushwork, clipped to the existing face.
+   if(type==='mesa'||type==='badland'||type==='hill'||type==='escarpment'||type==='tower'){
+    let texture='';
+    for(let j=0;j<3;j++){
+     const k=(j+1)/4;
+     if(type==='mesa'||type==='badland')texture+='M'+pt(x-w*.85,y+h*k)+'Q'+pt(x,y+h*(k-.04))+' '+pt(x+w*.85,y+h*(k+.025));
+     else if(type==='hill')texture+='M'+pt(x-w*.68,y+h*(.48+k*.38))+'Q'+pt(x-w*.10,y+h*(.08+k*.66))+' '+pt(x+w*.65,y+h*(.51+k*.37));
+     else texture+='M'+pt(x+w*(k-.5)*.55,y+h*.16)+'Q'+pt(x+w*(k-.5)*.60,y+h*.57)+' '+pt(fx+w*(k-.5)*.85,fy);
+    }
+    out+='<path class="pm-lod-fold" d="'+texture+'" stroke="'+(pal?.ink||'#60785b')+'" stroke-width="'+fmt(.85*span)+'" stroke-opacity=".62" fill="none" stroke-linecap="round"/>';
+   }
    const ink=[],highlight=[],folds=quality==='light'?2:Math.max(2,Math.round((quality==='fine'?6:4)*(.63+.37*(composition?.at(a.x,a.y)??1))));
    for(let i=0;i<folds;i++){const t=(i+1)/(folds+1),a1=[x-w*.15-w*.24*t,y+h*(.25+.30*t)],a2=[fx-w*(.17+.39*t),y+h*(.63+.12*t)],a3=[fx-w*(.35+.35*t),fy-2*span-local()*6*span];ink.push(curve([a1,[a1[0]+w*.035,a1[1]+h*.13],a2,a3]));
     const b1=[x+w*(.08+.27*t),y+h*(.30+.23*t)],b2=[fx+w*(.23+.36*t),y+h*(.68+.1*t)],b3=[fx+w*(.36+.33*t),fy-2*span];highlight.push(curve([b1,[b1[0]-w*.035,b1[1]+h*.15],b2,b3]));}
-   out+='<path class="pm-lod-fold" d="'+ink.join('')+'" stroke="'+(pal?.ink||'#60785b')+'" stroke-width="'+fmt(.9*span)+'" stroke-opacity=".75" fill="none" stroke-linecap="round"/><path class="pm-lod-highlight" d="'+highlight.join('')+'" stroke="'+(pal?.light||'#b2c3a0')+'" stroke-width="'+fmt(.75*span)+'" stroke-opacity=".74" fill="none" stroke-linecap="round"/></g>';
+   out+='<path class="pm-lod-fold" d="'+ink.join('')+'" stroke="'+(pal?.ink||'#60785b')+'" stroke-width="'+fmt(.9*span)+'" stroke-opacity="'+(['mesa','badland','hill','tower','escarpment'].includes(type)?'.25':'.75')+'" fill="none" stroke-linecap="round"/><path class="pm-lod-highlight" d="'+highlight.join('')+'" stroke="'+(pal?.light||'#b2c3a0')+'" stroke-width="'+fmt(.75*span)+'" stroke-opacity=".74" fill="none" stroke-linecap="round"/></g>';
   }
   out+='</g>';
   // Mist follows low portions of these very same mountain faces. Skip dry

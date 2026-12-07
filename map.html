@@ -543,15 +543,39 @@ function cityDisplay(m,p,data){
  for(const b of data.blocks){let x=0,y=0;for(let i=0;i<b.points.length;i+=2){x+=b.points[i];y+=b.points[i+1];}add(Math.round(x/(b.points.length/2)),Math.round(y/(b.points.length/2)),true);}
  const fort=data.fortification;
  if(fort){for(const g of fort.gates){const x=g.p[0]*W/1000,y=g.p[1]*H/1000,k='gate:'+g.dir;candidates.set(k,{x,y,key:k,gate:g.dir,outer:true,block:false,...metrics(x,y)});}for(const [i,q] of fort.exterior.entries()){const x=q[0]*W/1000,y=q[1]*H/1000,k='outside:'+i;candidates.set(k,{x,y,key:k,outside:true,block:true,outer:true,...metrics(x,y)});}}
+ // Give the explicitly named imperial capital a dedicated interior
+ // candidate, independent of the existing street junction sampling.
+ const imperial=p.nodes.filter(n=>/^(皇城|宫城|宮城|皇宫|皇宮|禁宫|禁宮)$/.test(String(n.n||'').trim())).sort((a,b)=>Number(!/^皇城$/.test(a.n))-Number(!/^皇城$/.test(b.n))||a.id.localeCompare(b.id))[0];
+ const coreId=imperial?.id||null,polys=data.blocks.map(b=>Array.from({length:b.points.length/2},(_,i)=>[b.points[i*2]*W/1000,b.points[i*2+1]*H/1000]));
+ const inside=(x,y,poly)=>{let v=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])v=!v;}return v;};
+ let area=0,ax=0,ay=0;
+ if(coreId)for(const poly of polys){let sum=0,x=0,y=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],k=a[0]*b[1]-b[0]*a[1];sum+=k;x+=(a[0]+b[0])*k;y+=(a[1]+b[1])*k;}if(Math.abs(sum)>1e-6){const w=Math.abs(sum)/2;area+=w;ax+=w*x/(3*sum);ay+=w*y/(3*sum);}}
+ const south=fort?.gates.find(g=>g.dir==='S'),target={x:south?south.p[0]*W/1000:cx*.80+(area?ax/area:cx)*.20,y:cy*.80+(area?ay/area:cy)*.20};
+ const coreCandidates=[];
+ if(coreId&&!pins[coreId]){
+  // Samples lie inside actual blocks, not across roads or on water.
+  for(const poly of polys){const xs=poly.map(v=>v[0]),ys=poly.map(v=>v[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+   for(let j=1;j<=8;j++)for(let i=1;i<=8;i++){const x=x0+(x1-x0)*i/9,y=y0+(y1-y0)*j/9;if(!inside(x,y,poly)||data.water&&x>data.water[0]*W/1000-8*span&&x<data.water[1]*W/1000+8*span)continue;
+    const clear=Math.min(...poly.map((a,k)=>pointSeg(x,y,a,poly[(k+1)%poly.length])));if(clear<6*span)continue;
+    const cost=Math.hypot((x-target.x)*1.30,y-target.y)/span+Math.max(0,12-clear/span)*.8;
+    coreCandidates.push({x,y,block:true,coreOnly:true,score:cost,...metrics(x,y)});
+   }
+  }
+  coreCandidates.sort((a,b)=>a.score-b.score||a.x-b.x||a.y-b.y);
+  for(const [i,q] of coreCandidates.slice(0,12).entries())candidates.set('imperial:'+i,{...q,key:'imperial:'+i});
+ }
  const pool=[...candidates.values()],placed=new Map(),owners=new Map(),roles=new Map(p.nodes.map(n=>[n.id,citySpatialRole(n)])),relations=geoRelations(p.nodes),source=new Map(p.nodes.map(n=>[n.id,n]));
  const rank={palace:0,gate:1,burial:2,hunt:3,outer:4,inner:5,directional:6,estate:7,office:8,warehouse:9,market:10,academy:11,temple:12,garden:13,residential:14};
- const ordered=[...p.nodes].sort((a,b)=>(rank[roles.get(a.id)]??15)-(rank[roles.get(b.id)]??15)||a.id.localeCompare(b.id));
+ const ordered=[...p.nodes].sort((a,b)=>Number(b.id===coreId)-Number(a.id===coreId)||(rank[roles.get(a.id)]??15)-(rank[roles.get(b.id)]??15)||a.id.localeCompare(b.id));
  for(const n of ordered){const pin=pins[n.id];if(!pin)continue;const x=Math.round(Math.max(25,Math.min(W-25,pin[0]*W))),y=Math.round(Math.max(25,Math.min(H-25,pin[1]*H)));placed.set(n.id,{x,y,...metrics(x,y)});}
  const preference=(n,q)=>{
   const role=roles.get(n.id),rad=q.rad,edge=q.edge,dist=Math.hypot(n.x-q.x,n.y-q.y)/span;
   let cost=dist*(role ? .25 : 1);
   if(fort){const outside=['burial','hunt','outer'].includes(role);if(outside!==!!q.outside)cost+=2200;if(role==='gate'&&!q.gate)cost+=2200;if(role!=='gate'&&q.gate)cost+=2200;}
-  if(role==='palace')cost+=rad*370+(q.block?0:38);
+  const center=placed.get(coreId)||target,cr=Math.hypot((q.x-center.x)/rx,(q.y-center.y)/ry);
+  if(n.id===coreId)cost=Math.hypot((q.x-target.x)*1.30,q.y-target.y)/span*9+(q.block?0:110)+(q.coreOnly?0:40);
+  else if(coreId){cost+=Math.max(0,.27-cr)*1500;if(['market','directional'].includes(role))cost+=Math.max(0,.62-cr)*360;else if(['inner','estate','office'].includes(role))cost+=Math.abs(cr-.43)*140;}
+  if(role==='palace'&&n.id!==coreId)cost+=rad*370+(q.block?0:38);
   else if(role==='burial'||role==='hunt'||role==='outer')cost+=edge*2.1+Math.max(0,.82-rad)*340+(q.block?0:35);
   else if(role==='gate')cost+=edge*5+(q.outer?0:70);
   else if(role==='inner')cost+=Math.abs(rad-.43)*185+(q.block?0:12);
@@ -563,6 +587,7 @@ function cityDisplay(m,p,data){
   if(dir){const u=(q.x-cx)/rx,v=(q.y-cy)/ry,dot=dir==='东'||dir==='東'?u:dir==='西'?-u:dir==='南'?v:-v;cost+=Math.max(0,(role==='gate'?.86:.42)-dot)*650;}
   return cost;
  };
+ const eligible=(id,q)=>!q.coreOnly||id===coreId;
  const nearCost=(id,q,skip=null)=>{let z=0;for(const [k,a] of placed){if(k===id||k===skip)continue;const d=Math.hypot(q.x-a.x,q.y-a.y)/span;z+=Math.max(0,49-d)*5;}return z;};
  const bad=(id,q,swapId=null,swapPos=null)=>relations.reduce((sum,e)=>{
   if(e.id!==id&&e.anchor!==id&&e.id!==swapId&&e.anchor!==swapId)return sum;
@@ -570,8 +595,8 @@ function cityDisplay(m,p,data){
   return sum+(a&&b&&!directionOkay(a,b,e.direction)?1:0);
  },0);
  for(const n of ordered){if(placed.has(n.id))continue;let best=null,cost=Infinity;
-  for(const q of pool){if(owners.has(q.key))continue;const v=bad(n.id,q)*100000+preference(n,q)+nearCost(n.id,q);if(v<cost){cost=v;best=q;}}
-  if(!best&&pool.length)best=pool.reduce((a,b)=>preference(n,a)+nearCost(n.id,a)<=preference(n,b)+nearCost(n.id,b)?a:b);
+  for(const q of pool){if(owners.has(q.key)||!eligible(n.id,q))continue;const v=bad(n.id,q)*100000+preference(n,q)+nearCost(n.id,q);if(v<cost){cost=v;best=q;}}
+  if(!best){const valid=pool.filter(q=>eligible(n.id,q));if(valid.length)best=valid.reduce((a,b)=>preference(n,a)+nearCost(n.id,a)<=preference(n,b)+nearCost(n.id,b)?a:b);}
   if(best){placed.set(n.id,best);if(!owners.has(best.key))owners.set(best.key,n.id);}else placed.set(n.id,{x:n.x,y:n.y,...metrics(n.x,n.y)});
  }
  // Strictly reduce explicit relation violations, using free candidates or
@@ -580,7 +605,7 @@ function cityDisplay(m,p,data){
   for(const e of relations){const A=placed.get(e.id),B=placed.get(e.anchor);if(!A||!B||directionOkay(A,B,e.direction))continue;
    let choice=null;
    for(const id of [e.id,e.anchor]){if(pins[id])continue;const n=source.get(id),old=placed.get(id),before=bad(id,old);
-    for(const q of pool){if(q===old)continue;const owner=owners.get(q.key);if(owner===id||owner&&pins[owner])continue;
+    for(const q of pool){if(q===old||!eligible(id,q))continue;const owner=owners.get(q.key);if(owner===id||owner&&(pins[owner]||!eligible(owner,old)))continue;
      const baseline=owner?bad(id,old,owner,placed.get(owner)):before,after=bad(id,q,owner||null,old);
      if(after>=baseline)continue;
      const score=(after-baseline)*100000+preference(n,q)+nearCost(id,q,owner)+(owner?preference(source.get(owner),old)+nearCost(owner,old,id):0);
@@ -591,11 +616,11 @@ function cityDisplay(m,p,data){
   }
   if(!changed)break;
  }
- const nodes=p.nodes.map(n=>{const q=placed.get(n.id);return {...n,x:q.x,y:q.y};}),byId=new Map(nodes.map(n=>[n.id,n]));
+ const nodes=p.nodes.map(n=>{const q=placed.get(n.id);return {...n,x:q.x,y:q.y,cityCore:n.id===coreId};}),byId=new Map(nodes.map(n=>[n.id,n]));
  const geoUnmatched=relations.filter(e=>!directionOkay(byId.get(e.id),byId.get(e.anchor),e.direction)).length;
  const hierarchyUnmatched=nodes.filter(n=>{const a=placed.get(n.id),role=roles.get(n.id);return role==='palace'?a.rad>.65:role==='gate'?a.edge>35:['burial','hunt','outer'].includes(role)?a.rad<.65:false;}).length;
  const waterPins=nodes.filter(n=>pins[n.id]&&data.water&&n.x>data.water[0]*W/1000&&n.x<data.water[1]*W/1000).length;
- const out={...p,nodes,byId,regionalProfile:data.regionalProfile,cityWater:data.water,cityBridges:data.bridges,cityFortification:fort,cityGeoUnmatched:geoUnmatched,cityHierarchyUnmatched:hierarchyUnmatched,cityWaterPins:waterPins};cityDisplayCache.set(data,{base:p,key,plan:out});return out;
+ const out={...p,nodes,byId,regionalProfile:data.regionalProfile,cityWater:data.water,cityBridges:data.bridges,cityFortification:fort,cityCoreId:coreId,cityCoreTarget:coreId?target:null,cityGeoUnmatched:geoUnmatched,cityHierarchyUnmatched:hierarchyUnmatched,cityWaterPins:waterPins};cityDisplayCache.set(data,{base:p,key,plan:out});return out;
 }
 function paintNaturalCity(m,p,data){const key=JSON.stringify([artQuality,p.nodes.map(n=>[n.id,n.x,n.y,n.n,n.t,n.d])]);const old=cityArtCache.get(data);if(old?.key===key)return old.svg;const s=worldRenderer().paintNaturalCity(m,p,data);cityArtCache.set(data,{key,svg:s});return s;}
 function parseHouse(d){
@@ -715,7 +740,7 @@ function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embed
  const regionalData=m.kind==='world'&&data?.heightfield?{...data,climate:climateField(m,data)}:null;
  const heritage=routes?worldRenderer().transportVignettes?.(m,p,regionalData,routes)||'':'';
  const info=$('pmRouteNote');info.textContent=routes?'水系及道路走向为地形推演 · '+routes.recorded.length+' 条已记连通'+(routes.unresolved?' · '+routes.unresolved+' 条走向待核对'+(routes.coastal?'（未画未解陆路）':''):'')+(routes.inferred.length?' · '+routes.inferred.length+' 条可选推演交通':''):(p.regionalProfile?({river:'沿河街坊 · 河道与桥位为示意',port:'港城陆岸 · 海岸为示意',hill:'山地错落街坊 · 示意',dry:'干旱紧凑街坊 · 示意'}[p.regionalProfile]||'地形、补充空间与通行结构为示意'):'地形、补充空间与通行结构为示意');
- if(m.kind==='city'&&data?.cityVersion===1&&worldRenderer().cityZonePlan){const z=worldRenderer().cityZonePlan(p,data),count=z.zones.filter(v=>v.source!==null).length;info.textContent+=' · '+count+' 处功能街坊推演'+(z.unmatched.length?' · '+z.unmatched.length+' 个地点未匹配街坊':'')+(p.cityGeoUnmatched?' · '+p.cityGeoUnmatched+' 条明确方位待核对':'')+(p.cityHierarchyUnmatched?' · '+p.cityHierarchyUnmatched+' 处空间等级待核对':'')+(p.cityWaterPins?' · '+p.cityWaterPins+' 处手动位置在水面':'')+(p.cityFortification?' · 城墙及城外为示意':'');}
+ if(m.kind==='city'&&data?.cityVersion===1&&worldRenderer().cityZonePlan){const z=worldRenderer().cityZonePlan(p,data),count=z.zones.filter(v=>v.source!==null).length;info.textContent+=' · '+count+' 处功能街坊推演'+(z.unmatched.length?' · '+z.unmatched.length+' 个地点未匹配街坊':'')+(p.cityGeoUnmatched?' · '+p.cityGeoUnmatched+' 条明确方位待核对':'')+(p.cityHierarchyUnmatched?' · '+p.cityHierarchyUnmatched+' 处空间等级待核对':'')+(p.cityWaterPins?' · '+p.cityWaterPins+' 处手动位置在水面':'')+(p.cityFortification?' · 城墙及城外为示意':'')+(p.cityCoreId?' · 皇城核心保留':'');}
  pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-inferred-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'inferred'):'')+'</g><g class="pm-recorded-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'recorded'):atlasLinks(m,p))+'</g><g class="pm-human-scenery" pointer-events="none" aria-hidden="true">'+heritage+'</g>'+atlasLabels(m,p,regionalData);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}

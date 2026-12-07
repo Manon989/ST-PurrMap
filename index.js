@@ -50,7 +50,7 @@ function showMap(mode='world',house=''){
  if(id){if(ready)post({type:'purrmap:focus-map',map:id});else focusRequest={key,id};}
  return !!panel;
 }
-Object.defineProperty(window,'PurrMapBridge',{configurable:true,value:Object.freeze({version:'0.5.2',chatKey:()=>chatKey(ctx()),previewUrl(mode,house=''){
+Object.defineProperty(window,'PurrMapBridge',{configurable:true,value:Object.freeze({version:'0.5.3',chatKey:()=>chatKey(ctx()),previewUrl(mode,house=''){
  const key=chatKey(ctx());if(!key||!['world','house'].includes(mode))return null;
  const u=new URL('./map.html',import.meta.url);u.searchParams.set('preview',mode);u.hash=new URLSearchParams({chat:key,house:String(house).slice(0,100)}).toString();return u.href;
 },snapshot:previewSnapshot,open:showMap})});

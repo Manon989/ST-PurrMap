@@ -1067,15 +1067,67 @@ function syncHouseFloorBar(m,plan){
  const signature=JSON.stringify(view.groups.map(([k,n])=>[k,n.length,n.some(v=>v.id===m.current)]));
  if(select.dataset.signature!==signature){select.replaceChildren();for(const [k,n] of view.groups){const o=document.createElement('option');o.value=String(k);o.textContent=houseFloorLabel(k)+' · '+n.length+'处'+(n.some(v=>v.id===m.current)?' · 人物所在':'');select.append(o);}select.dataset.signature=signature;}
  select.value=String(view.key);
- $('pmFloorHint').textContent=view.neighbors.length?'示意楼梯 ↔ '+view.neighbors.map(houseFloorLabel).join(' / '):'仅显示本层';
- select.onchange=()=>{const g=view.groups.find(([k])=>String(k)===select.value);if(!g)return;cancelDragEdit();selected=g[1][0]?.id||null;zoom=1;tx=0;ty=0;render();};
+ $('pmFloorHint').textContent=view.neighbors.length?(plan.houseCore?'对齐楼梯 ↔ ':'示意楼梯 ↔ ')+view.neighbors.map(houseFloorLabel).join(' / '):'仅显示本层';
+ select.onchange=()=>{const g=view.groups.find(([k])=>String(k)===select.value);if(!g)return;cancelDragEdit();selected=g[1][0]?.id||null;if(!plan.houseCore||!cachedHouseStack(m).has(g[0])){zoom=1;tx=0;ty=0;}render();};
+}
+function houseStackPlan(m){
+ const groups=houseFloorGroups(m),eligible=groups.filter(([k])=>houseFloorNeighbors(groups,k).length),plans=new Map(),raw=[];
+ if(!eligible.length)return plans;
+ for(const [key,nodes] of eligible){
+  const source={...m,nodes,seed:String(m.seed||m.name)+':floor:'+String(key)+':h'+houseFamily(m)},p=buildHousePlan(source),door=p.doors.find(d=>d.b===null),gate=p.rooms.find(b=>b.key===door?.a);
+  if(!gate||!door?.v)throw Error('楼梯井缺少可连接入口');
+  const side=Math.abs(door.x-gate.x)<.001?-1:1;
+  raw.push({key,p,door,gate,side});
+ }
+ // Align the outer gate edge and doorway center, then attach a common
+ // core entirely outside the existing floor, within the gate frontage.
+ const side=raw[0].side;if(raw.some(v=>v.side!==side))throw Error('入口朝向不一致');
+ const coreH=Math.min(...raw.map(v=>v.door.len*.82)),coreW=coreH*1.28;
+ if(coreH<1)throw Error('楼梯空间不足');
+ const core={x:side<0?-coreW:0,y:-coreH/2,w:coreW,h:coreH};
+ let minX=core.x,minY=core.y,maxX=core.x+core.w,maxY=core.y+core.h;
+ for(const v of raw){
+  for(const b of v.p.rooms){
+   const q={x:b.x-v.door.x,y:b.y-v.door.y,w:b.w,h:b.h};
+   if(Math.min(q.x+q.w,core.x+core.w)-Math.max(q.x,core.x)>.001&&Math.min(q.y+q.h,core.y+core.h)-Math.max(q.y,core.y)>.001)throw Error('共享楼梯井与房间冲突');
+   minX=Math.min(minX,q.x);minY=Math.min(minY,q.y);maxX=Math.max(maxX,q.x+q.w);maxY=Math.max(maxY,q.y+q.h);
+  }
+ }
+ const W=Math.max(...raw.map(v=>v.p.W)),H=Math.max(...raw.map(v=>v.p.H)),scale=Math.min((W-92)/(maxX-minX),(H-92)/(maxY-minY)),ox=(W-(maxX-minX)*scale)/2-minX*scale,oy=(H-(maxY-minY)*scale)/2-minY*scale;
+ const box=(b,dx=0,dy=0)=>({...b,x:ox+(b.x-dx)*scale,y:oy+(b.y-dy)*scale,w:b.w*scale,h:b.h*scale});
+ const common={x:ox+minX*scale,y:oy+minY*scale,w:(maxX-minX)*scale,h:(maxY-minY)*scale};
+ for(const {key,p,door,gate} of raw){
+  const rooms=p.rooms.map(b=>box(b,door.x,door.y)),doors=p.doors.filter(d=>d.b!==null).map(d=>({...d,x:ox+(d.x-door.x)*scale,y:oy+(d.y-door.y)*scale,len:d.len*scale}));
+  const stair=box({...core,key:'pm-stair-core',role:'corridor',stair:true});rooms.push(stair);
+  doors.push({x:ox,y:oy,v:true,len:coreH*.86*scale,a:gate.key,b:stair.key});
+  if(key===1)doors.push({x:side<0?stair.x:stair.x+stair.w,y:oy,v:true,len:coreH*.72*scale,a:stair.key,b:null});
+  const byId=new Map(rooms.filter(b=>b.node).map(b=>[b.node.id,{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h}]));
+  plans.set(key,{...p,W,H,rooms,doors,byId,houseFloor:key,houseFloorEnabled:true,houseFloorNeighbors:houseFloorNeighbors(groups,key),houseCore:stair,houseEnvelope:common});
+ }
+ return plans;
+}
+// Edges in this graph are generated stair connections, never a claim
+// that a plot character used a particular stair.
+function houseVerticalGraph(plans){
+ const adj=new Map();
+ const id=(f,k)=>String(f)+'/'+k,link=(a,b)=>{if(!adj.has(a))adj.set(a,[]);if(!adj.has(b))adj.set(b,[]);if(!adj.get(a).includes(b))adj.get(a).push(b);if(!adj.get(b).includes(a))adj.get(b).push(a);};
+ for(const [floor,p] of plans){for(const b of p.rooms)adj.set(id(floor,b.key),adj.get(id(floor,b.key))||[]);for(const d of p.doors)if(d.b!==null)link(id(floor,d.a),id(floor,d.b));for(const k of p.houseFloorNeighbors)if(plans.has(k))link(id(floor,'pm-stair-core'),id(k,'pm-stair-core'));}
+ return adj;
+}
+const houseStackCache=new Map();
+function cachedHouseStack(m){
+ const key=JSON.stringify([m.name,m.seed,m.width,m.height,m.nodes.map(n=>[n.id,n.n,n.t,n.d,n.x,n.y])]);
+ if(houseStackCache.has(key))return houseStackCache.get(key);
+ let plans;try{plans=houseStackPlan(m);}catch(e){plans=new Map();plans.failure=String(e.message||e);}
+ if(houseStackCache.size>=4)houseStackCache.delete(houseStackCache.keys().next().value);houseStackCache.set(key,plans);return plans;
 }
 const houseCache=new Map();
 function housePlan(m){
- const floor=houseFloorView(m,selected),source=floor.enabled?{...m,nodes:floor.nodes,seed:String(m.seed||m.name)+':floor:'+String(floor.key)+':h'+houseFamily(m)}:m;
+ const floor=houseFloorView(m,selected),stack=floor.enabled&&floor.neighbors.length?cachedHouseStack(m):null;if(stack?.has(floor.key))return stack.get(floor.key);
+ const source=floor.enabled?{...m,nodes:floor.nodes,seed:String(m.seed||m.name)+':floor:'+String(floor.key)+':h'+houseFamily(m)}:m;
  const key=JSON.stringify([getWorldpack().id,m.seed,m.name,m.width,m.height,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),floor.enabled?floor.key:'single',floor.neighbors,source.nodes.map(n=>[n.id,n.n,n.t,n.d,n.x,n.y])]);
  if(houseCache.has(key))return houseCache.get(key);
- let p;try{p=buildHousePlan(source);}catch(e){p=buildLegacyHousePlan(source);p.houseFallback=String(e.message||e);}if(floor.enabled){p={...p,houseFloor:floor.key,houseFloorEnabled:true,houseFloorNeighbors:floor.neighbors};if(floor.key!==1&&floor.key!==null)p.doors=p.doors.filter(d=>d.b!==null);}if(houseCache.size>=12)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
+ let p;try{p=buildHousePlan(source);}catch(e){p=buildLegacyHousePlan(source);p.houseFallback=String(e.message||e);}if(floor.enabled){p={...p,houseFloor:floor.key,houseFloorEnabled:true,houseFloorNeighbors:floor.neighbors,houseStackFallback:stack?.failure};if(floor.key!==1&&floor.key!==null)p.doors=p.doors.filter(d=>d.b!==null);}if(houseCache.size>=12)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
 }
 function displayPosition(m,n){const p=enginePlan(m);if(m.kind==='house'){W=p.W;H=p.H;}const data=embedded&&!preview&&backendEnabled?backendResults.get(p)?.data:null;return effectivePlan(m,p,data).byId.get(n.id)||n;}
 
@@ -1235,6 +1287,7 @@ function paintHouse(m,p=housePlan(m)){
  const seed=m.seed||m.name,dense=p.rooms.length>(artQuality==='light'?12:artQuality==='fine'?64:48),components=houseComponents(p);
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
  if(!p.rooms.length)return s;
+ if(p.houseEnvelope){const e=p.houseEnvelope;s+='<rect class="pm-house-stack-envelope" x="'+(e.x-6)+'" y="'+(e.y-6)+'" width="'+(e.w+12)+'" height="'+(e.h+12)+'" rx="3" fill="none" stroke="#a79b81" stroke-width=".8" stroke-dasharray="3 5" opacity=".45" pointer-events="none"/>';}
  // Paint all foundation shadows before any room floors, so adjacent rooms cannot cover one another.
  s+='<g pointer-events="none" opacity=".15">'+p.rooms.map(b=>'<rect x="'+(b.x+2.5)+'" y="'+(b.y+4)+'" width="'+b.w+'" height="'+b.h+'" fill="#81715c"/>').join('')+'</g>';
  for(const b of p.rooms){
@@ -1248,8 +1301,8 @@ function paintHouse(m,p=housePlan(m)){
   const floorArt=worldRenderer().houseFloor?.(b,k,seed,!dense);if(floorArt!==undefined)s+=floorArt;else if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#'+(palette.pattern||'wood')+')" opacity=".18"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
   const style=court?'garden':pass?'passage':n?k:'room';
-  s+='<g class="pm-scenery">';if(!dense)s+=houseDetails(b,style,seed,p,components);
-  else {s+='<g class="pm-room-simple">';if(court||!pass)s+=houseDetails(b,style,seed,p,components,false);
+  s+='<g class="pm-scenery">';if(!dense&&!b.stair)s+=houseDetails(b,style,seed,p,components);
+  else {s+='<g class="pm-room-simple">';if(!b.stair&&(court||!pass))s+=houseDetails(b,style,seed,p,components,false);
   s+='</g>';if(n)s+='<g class="pm-room-detail"></g>';}
   s+='</g></g>';
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
@@ -1261,7 +1314,7 @@ function paintHouse(m,p=housePlan(m)){
  }
  // Structural walls and openings are always visible, even in dense mode.
  s+=houseComponentArt(p,components);
- if(p.houseFloorEnabled&&p.houseFloorNeighbors.length){const b=p.rooms.find(b=>b.role==='gate');if(b){const x=b.x+b.w/2,y=b.y+b.h/2,w=Math.min(24,b.w*.60),h=Math.min(24,b.h*.60);if(w>8&&h>8){let steps='';for(let i=1;i<5;i++)steps+='M'+(x-w/2)+' '+(y-h/2+i*h/5)+'h'+w;s+='<g class="pm-house-stair-symbol" pointer-events="none" aria-label="示意楼梯"><rect x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" fill="#e8dcc0" stroke="#8c795f" stroke-width=".9"/><path d="'+steps+'" stroke="#8c795f" stroke-width=".8"/><path d="M'+x+' '+(y+h*.32)+'V'+(y-h*.32)+'l-3 4m3 -4l3 4" fill="none" stroke="#73886d" stroke-width="1.2"/></g>';}}}
+ if(p.houseFloorEnabled&&p.houseFloorNeighbors.length){const b=p.houseCore||p.rooms.find(b=>b.role==='gate');if(b){const x=b.x+b.w/2,y=b.y+b.h/2,w=Math.min(p.houseCore?b.w*.80:24,b.w*.80),h=Math.min(p.houseCore?b.h*.80:24,b.h*.80);if(w>8&&h>8){let steps='';for(let i=1;i<5;i++)steps+='M'+(x-w/2)+' '+(y-h/2+i*h/5)+'h'+w;s+='<g class="pm-house-stair-symbol" pointer-events="none" aria-label="示意楼梯"><rect x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" fill="#e8dcc0" stroke="#8c795f" stroke-width=".9"/><path d="'+steps+'" stroke="#8c795f" stroke-width=".8"/><path d="M'+x+' '+(y+h*.32)+'V'+(y-h*.32)+'l-3 4m3 -4l3 4" fill="none" stroke="#73886d" stroke-width="1.2"/></g>';}}}
  // Highlight only recorded connections along the generated circulation graph.
  const edges=new Map(p.rooms.map(b=>[b.key,[]])),byKey=new Map(p.rooms.map(b=>[b.key,b]));
  for(const d of p.doors)if(d.b){edges.get(d.a).push([d.b,d]);edges.get(d.b).push([d.a,d]);}
@@ -1411,7 +1464,7 @@ function updateMapSelection(m,force=false){
 }
 function renderScene(m,p,overlay,data){
  if(!m.nodes.length)return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
- if(m.kind==='house'){const v=effectivePlan(m,p,data);$('pmRouteNote').textContent=v.semanticHouse?'建筑类型：'+houseProfileLabels[v.houseProfile]+' · '+(houseShapeLabels[v.houseShape]||'平面')+(v.houseFloorEnabled?' · '+houseFloorLabel(v.houseFloor)+' · 楼层平面为示意':' · 单层空间为示意'):p.houseFallback?'兼容布局 · 新规划未满足条件':'房间与通行结构为示意';return paintHouse(m,v);}return paintAtlas(m,p,overlay,data);
+ if(m.kind==='house'){const v=effectivePlan(m,p,data);$('pmRouteNote').textContent=v.semanticHouse?'建筑类型：'+houseProfileLabels[v.houseProfile]+' · '+(houseShapeLabels[v.houseShape]||'平面')+(v.houseFloorEnabled?' · '+houseFloorLabel(v.houseFloor)+(v.houseCore?' · 共享楼梯井 · 外框为共同坐标范围':' · 楼层平面为示意'):' · 单层空间为示意'):p.houseFallback?'兼容布局 · 新规划未满足条件':'房间与通行结构为示意';return paintHouse(m,v);}return paintAtlas(m,p,overlay,data);
 }
 function render(){
  syncPosition();const m=active();if(!m)return;if(m.kind!=='world'||!m.nodes.length)$('pmRouteNote').textContent='地形、补充空间与通行结构为示意';syncWorldpackUI();$('pmAtmosphere').value=artAtmosphere;$('pmAtmosphere').disabled=m.kind!=='world'||preview;$('pmClimateMode').value=climateMode(m);$('pmClimateMode').disabled=m.kind!=='world'||preview;$('pmCoastMode').value=COAST_MODES.includes(m.coastMode)?m.coastMode:'auto';$('pmCoastMode').disabled=m.kind!=='world'||preview;$('pmGeoMode').value=m.geoMode==='off'?'off':'auto';$('pmGeoMode').disabled=m.kind!=='world'||preview; if(selected&&!m.nodes.some(n=>n.id===selected))selected=m.current||m.nodes[0]?.id||null;if(m.kind==='house'&&!selected&&m.nodes.length)selected=m.current||m.nodes[0].id;mode=m.kind;const plan=enginePlan(m);W=plan.W;H=plan.H;syncHouseFloorBar(m,plan);clamp();

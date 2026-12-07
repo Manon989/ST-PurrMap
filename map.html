@@ -206,6 +206,12 @@ function makeAtlas(m){
   else if(family===4){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));if(i%2===0||i===cols-1)add(at(i,j),at(i,j+1),false);}}
   else {const hub=at(Math.floor(cols/2),Math.floor(rows/2));for(const p of slots){if(p===hub)continue;const di=Math.sign(hub.i-p.i),dj=Math.sign(hub.j-p.j);add(p,at(p.i+di,p.j+dj),p.i===hub.i||p.j===hub.j);if((p.i+p.j)%2===0)add(p,at(p.i+1,p.j),false);}}
  }
+ // Join any isolated street components without turning the whole plan into a grid.
+ if(city){const parent=slots.map((_,i)=>i),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};const union=(a,b)=>{const x=find(a),y=find(b);if(x===y)return false;parent[y]=x;return true;};
+  for(const e of edges)union(e.a.key,e.b.key);
+  const candidates=[];for(const p of slots)for(const q of [at(p.i+1,p.j),at(p.i,p.j+1)])if(q)candidates.push([p,q,Math.hypot(p.x-q.x,p.y-q.y)]);
+  candidates.sort((a,b)=>a[2]-b[2]);for(const [a,b] of candidates)if(union(a.key,b.key))add(a,b,false);
+ }
  return {W,H,cols,rows,slots,nodes,byId,edges,family,phase};
 }
 const atlasCache=new Map();
@@ -219,7 +225,7 @@ function atlasLabels(m,p){
  return '<g class="mapnode" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(n.n)+'" transform="translate('+n.x+' '+n.y+') scale('+size+')"><rect x="-34" y="-37" width="68" height="77" fill="transparent"/>'+(current||sel?'<ellipse rx="30" ry="24" fill="#f7ebce" stroke="'+(current?'#a05648':'#718268')+'" stroke-width="2"/>':'')+mapSymbol(n)+'<rect x="'+(-tw/2)+'" y="19" width="'+tw+'" height="'+(fs+7)+'" rx="3" fill="#f4ead1" stroke="'+(current?'#a05648':'#ac9c7a')+'" stroke-width=".7"/><text x="0" y="'+(fs+20)+'" text-anchor="middle" font-size="'+fs+'" fill="#4c4938">'+esc(n.n)+'</text>'+(current?'<circle cx="23" cy="-20" r="7" fill="#a05648" stroke="#f9f0d9" stroke-width="2"/>':'')+'</g>';}).join('');
 }
 function atlasLinks(m,p){return m.roads.map(([a,b])=>{const A=p.byId.get(a),B=p.byId.get(b);if(!A||!B)return '';const d=atlasCurve(A,B,m.kind==='world'?.12:0);return line(d,'#f6ead0',5)+line(d,'#956e46',2,'5 4');}).join('');}
-function paintCity(m,p){
+function paintCityBase(m,p){
  const {W,H,slots,edges,family}=p,r=rng((m.seed||m.name)+'/city-art'),seed=m.seed||m.name;
  let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
  const land=atlasBlob(W/2,H/2,W*.49,H*.48,r,28);
@@ -245,9 +251,9 @@ function paintCity(m,p){
  s+='<g transform="translate('+x+' '+y+') rotate('+angle+')"><rect x="'+(-w/2+1)+'" y="'+(-h/2+2)+'" width="'+w+'" height="'+h+'" fill="#958365" opacity=".25"/><rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="'+(r()<.27?'#a0a88b':'#c1ad89')+'" stroke="#807458" stroke-width=".8"/><path d="M'+(-w/2)+' 0H'+w/2+'M'+(-w/2)+' '+(-h/2)+'L0 0L'+w/2+' '+(-h/2)+'" fill="none" stroke="#eee1bf" stroke-width=".7"/></g>';
  }
  for(const n of p.nodes){if(/园林|園林|花园|花園/.test(n.n+' '+n.t)){for(let j=0;j<4;j++){let a=j*1.57+.5;s+=tree(n.x+Math.cos(a)*27,n.y+Math.sin(a)*22,.6);}}}
- return s+atlasLinks(m,p)+atlasLabels(m,p);
+ return s;
 }
-function paintWorld(m,p){
+function paintWorldBase(m,p){
  const {W,H,family,phase}=p,r=rng((m.seed||m.name)+'/world-art'),seed=m.seed||m.name;
  let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
  const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
@@ -278,9 +284,11 @@ function paintWorld(m,p){
  }
  // Light engraved regional boundaries, distinct from recorded travel roads.
  for(const n of p.nodes.filter(n=>/地区|地區|州城/.test(n.t)).slice(0,16)){const q=atlasBlob(n.x,n.y,42+r()*22,32+r()*18,r,12);s+='<polygon points="'+q.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#a39876" stroke-width="1" stroke-dasharray="4 5"/>';}
- return s+atlasLinks(m,p)+atlasLabels(m,p);
+ return s;
 }
 
+const atlasArtCache=new WeakMap();
+function paintAtlas(m,p){let base=atlasArtCache.get(p);if(base===undefined){base=m.kind==='city'?paintCityBase(m,p):paintWorldBase(m,p);atlasArtCache.set(p,base);}return base+atlasLinks(m,p)+atlasLabels(m,p);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}
 function buildHousePlan(m){
@@ -478,7 +486,7 @@ function paintHouse(m){
  return s;
 }
 
-function renderScene(m){if(m.kind==='house')return paintHouse(m);const p=atlasPlan(m);if(!p.nodes.length)return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';return m.kind==='city'?paintCity(m,p):paintWorld(m,p);}
+function renderScene(m){if(m.kind==='house')return paintHouse(m);const p=atlasPlan(m);if(!p.nodes.length)return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';return paintAtlas(m,p);}
 function render(){syncPosition();let m=active();mode=m.kind;const plan=m.kind==='house'?housePlan(m):atlasPlan(m);W=plan.W;H=plan.H;clamp();svg.innerHTML=defs+`<g id="art">${renderScene(m)}${border()}</g>`;$('crumb').textContent=m.name;document.querySelectorAll('[data-map]').forEach(b=>{b.classList.toggle('active',b.dataset.map===mode);b.setAttribute('aria-pressed',b.dataset.map===mode)});apply();detail();renderTrail();if(quickReady)refreshQuick()}
 function detail(){let m=active(),n=m.nodes.find(n=>n.id===selected);if(preview){$('info').textContent=n?n.n+(n.d?' · '+n.d:''):m.name;return;}$('info').innerHTML=n?`<small>${n.id===m.current?'当前所在 · ':''}${esc(typeLabel(n.t))}</small><h2>${esc(n.n)}</h2><p>${esc(n.d)||'尚无地志'}</p>${n.next?'<button id="enter">展开下级舆图 →</button>':''}<button id="setpos">设为人物所在</button><button id="move">调整相对位置</button><button id="remove">移除地点</button>${m.parent?'<button id="back">← 返回上级</button>':''}`:`<small>尚未选取地点</small><h2>${esc(m.name)}</h2><p>可新增地点，或汇入既有地图。宅院的补充房间、门廊及几何布局为本地示意，不新增剧情地点。</p>${m.parent?'<button id="back">← 返回上级</button>':''}`;$('enter')?.addEventListener('click',()=>switchMap(n.next));$('back')?.addEventListener('click',()=>switchMap(m.parent));$('setpos')?.addEventListener('click',setPosition);$('remove')?.addEventListener('click',()=>{if(n.next){note('有下级地图的地点不能直接移除');return}if(!confirm('移除此地点？'))return;m.nodes=m.nodes.filter(x=>x.id!==n.id);m.roads=m.roads.filter(r=>!r.includes(n.id));if(state.position?.map===mapId&&state.position.node===n.id)state.position=null;state.history=state.history.filter(h=>h.map!==mapId||h.node!==n.id);selected=m.nodes[0]?.id||null;save();render()});$('move')?.addEventListener('click',()=>{const v=prompt('输入新座标 x, y（例如 300,200）',`${Math.round(n.x)},${Math.round(n.y)}`);if(v===null)return;const a=v.split(/[,，]/).map(Number);if(a.length!==2||a.some(x=>!Number.isFinite(x))||a[0]<90||a[1]<90||a[0]>4600||a[1]>3400){note('座标无效');return}n.x=a[0];n.y=a[1];resizeMap(m,n);save();render()});for(const id of ['edit','child','link'])$(id).disabled=!n;}
 function switchMap(m){if(!state.maps[m])return;mapId=m;syncPosition();selected=active().current||active().nodes[0]?.id||null;zoom=1;tx=ty=0;render()}

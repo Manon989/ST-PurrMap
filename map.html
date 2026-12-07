@@ -288,6 +288,64 @@ function housePlan(m){
  const p=buildHousePlan(m);if(houseCache.size>=6)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
 }
 function displayPosition(m,n){return m.kind==='house'?(housePlan(m).byId.get(n.id)||n):n}
+
+function houseDetails(b,k,seed){
+ const r=rng(seed+'/'+b.key+'/furnish'),x=b.x,y=b.y,w=b.w,h=b.h;
+ if(w<27||h<23)return '';
+ const rr=(x,y,w,h,f='#c2a47e',stroke='#78634b',rad=1)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rad+'" fill="'+f+'" stroke="'+stroke+'" stroke-width=".8"/>';
+ const ln=(d,c='#8d785e',sw=.75)=>line(d,c,sw);
+ const ellipse=(x,y,rx,ry,f,stroke='#7c8468')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+f+'" stroke="'+stroke+'" stroke-width=".8"/>';
+ if(b.role==='corridor'||b.role==='gate'){
+  let out='',vert=h>w;
+  for(let i=1;i<Math.min(12,Math.floor((vert?h:w)/23));i++){let p=i/(Math.min(12,Math.floor((vert?h:w)/23)));out+=ln(vert?'M'+(x+4)+' '+(y+h*p)+'H'+(x+w-4):'M'+(x+w*p)+' '+(y+4)+'V'+(y+h-4),'#b6a586',.7);}
+  return out;
+ }
+ const scale=Math.min((w-12)/120,(h-12)/92),cx=x+w/2,cy=y+h/2;
+ let out='<g transform="translate('+cx+' '+cy+') scale('+scale+') translate(-60 -46)">';
+ const cabinet=(a,b,w,h)=>rr(a,b,w,h,'#b49b79')+ln('M'+(a+w/2)+' '+b+'v'+h)+ln('M'+(a+3)+' '+(b+h*.6)+'h'+(w-6),'#dbc9a3',.8);
+ const bench=(a,b,w,h)=>rr(a,b,w,h,'#a69372')+rr(a+2,b+2,w-4,h-4,'#d8c7a4','#a18b68');
+ const screen=(a,b,w)=>rr(a,b,w,5,'#bda37e')+Array.from({length:4},(_,i)=>ln('M'+(a+i*w/4)+' '+b+'v5','#6e7156',.75)).join('');
+ const table=(a,b,w,h)=>rr(a,b,w,h,'#b5a17d')+rr(a+3,b+3,w-6,h-6,'#d3c09b','#9a8260');
+ const plant=(a,b)=>ellipse(a,b,5,4,'#ab9270','#806e52')+tree(a,b-5,.45);
+ if(b.role==='court'||k==='garden'){
+  out+=rr(4,4,112,84,'#d9dfc2','#a2ad86',8);
+  const type=Math.floor(r()*3);
+  if(type===0){
+   out+='<path d="M12 64 Q7 48 23 38 T46 31 Q64 37 68 53 T48 77 Q22 85 12 64Z" fill="#9ebbb0" stroke="#758f83" stroke-width="1.2"/>';
+   out+=ln('M17 58q8 -5 18 0m-7 9q10 -4 19 0m-10 -23q8 -5 16 0','#e4e9d0',1);
+   out+=rr(48,46,21,8,'#d5c39e','#927c5f',2)+ln('M52 46v8m5 -8v8m5 -8v8','#958162');
+  }else if(type===1){
+   out+=ellipse(60,43,20,15,'#e3d6b3','#9f9676')+ellipse(60,43,14,10,'#d0bf9b','#a08e70');
+   out+=rr(54,37,12,12,'#b49c79')+ln('M54 43h12m-6 -6v12');
+  }else{
+   out+=ellipse(40,36,23,15,'#c6d2ad')+ellipse(83,57,24,15,'#b9cba2');
+   out+=ln('M12 79 Q47 60 60 44T109 13','#f2e8cd',11)+ln('M12 79 Q47 60 60 44T109 13','#9f967a',.8);
+  }
+  for(const [a,b] of [[13,13],[105,15],[100,76],[20,77]])out+=tree(a+r()*6,b+r()*5,.65+r()*.2);
+  for(let i=0;i<9;i++){let a=10+r()*100,b=8+r()*76;if(a<25||a>91||b<16||b>74)out+=ellipse(a,b,2+r()*2,1.6,'#91a47e','#849574');}
+ }else{
+  // Inset wood grain and woven rugs are actual furniture drawings, not generic square dots.
+  out+=rr(2,2,116,88,'#e9dbbd','#c0ac88',2);
+  for(let i=8;i<116;i+=9)out+=ln('M'+i+' 3V89','#c5b28e',.45);
+  if(k==='bed'){
+   out+=rr(10,10,37,54,'#9b805f','#725d46',2)+rr(13,13,31,15,'#f4e9d1')+rr(13,30,31,30,'#9bac94','#71836c',2);
+   for(let i=34;i<58;i+=5)out+=ln('M16 '+i+'h25','#c6d0b4',.65);
+   out+=cabinet(77,8,29,15)+screen(57,28,48)+table(77,49,27,17)+bench(80,70,21,9)+plant(108,80);
+  }else if(k==='study'){
+   out+=cabinet(9,8,102,13)+table(39,35,43,22)+rr(50,39,19,7,'#f2e7ce')+ln('M54 41h11m-11 3h9','#96856c')+bench(50,61,20,9)+cabinet(10,32,14,42)+plant(105,74);
+  }else if(k==='kitchen'||k==='store'||k==='medicine'){
+   out+=cabinet(8,8,104,18)+cabinet(8,32,20,43)+table(53,31,38,23);
+   for(let i=0;i<4;i++)out+=ellipse(60+i*9,39,3,3,'#c7b28b','#8e7a5d');
+   out+=rr(88,62,23,15,'#a89373')+ellipse(100,69,6,5,'#d5c09a');
+  }else{
+   out+=rr(32,24,56,39,'#c0ac8d','#a28c69',3)+rr(36,28,48,31,'#d8c9a7','#aa9470',2);
+   out+=table(43,33,34,21)+bench(49,19,23,8)+bench(49,61,23,8)+bench(28,36,10,15)+bench(82,36,10,15);
+   out+=cabinet(9,8,34,12)+screen(76,9,33)+plant(106,75);
+  }
+ }
+ return out+'</g>';
+}
+
 function paintHouse(m){
  const p=housePlan(m),seed=m.seed||m.name;
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
@@ -296,22 +354,33 @@ function paintHouse(m){
  for(const b of p.rooms){
   const {x,y,w,h}=b,n=b.node,court=b.role==='court',pass=b.role==='corridor'||b.role==='gate',cx=x+w/2,cy=y+h/2;
   const cur=!!n&&n.id===m.current,sel=!!n&&n.id===selected,k=court?'garden':pass?'passage':n?roomStyle(n):'room';
-  const fill=court?'#d8dfc0':pass?'#eee4c9':'#e9d9b9',stroke=cur?'#a05648':sel?'#74866a':'#70634d';
+  const fill=court?'#d8dfc0':pass?'#eee4c9':'#e9d9b9',stroke='#665943';
   const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],clip='pm-plan-'+b.key;
   if(n)s+='<g class="room mapnode" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(n.n)+'">';
   else s+='<g pointer-events="none">';
-  s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
+  s+='<rect x="'+(x+3)+'" y="'+(y+4)+'" width="'+w+'" height="'+h+'" fill="#8e7d5c" opacity=".15"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
   if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#wood)" opacity=".30"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
-  if(court){
-    const rr=rng(seed+'/court'),rad=Math.min(w,h)*.27;
-    s+='<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+rad+'" ry="'+(rad*.7)+'" fill="#e6e2c5" stroke="#a9aa86" stroke-width="1.5" stroke-dasharray="3 4"/>';
-    for(let j=0;j<5;j++){const a=rr()*Math.PI*2,rx=cx+Math.cos(a)*w*.35,ry=cy+Math.sin(a)*h*.35;s+=tree(rx,ry,Math.min(1.4,Math.max(.35,Math.min(w,h)/125)));}
-  }else if(!pass&&n){s+=roomDecor({...n,x:cx,y:cy,w:w*.76,h:h*.76},k);}
-  else if(!pass){const rr=rng(seed+'/'+b.key),bw=Math.min(w*.44,54),bh=Math.min(h*.18,17);s+='<rect x="'+(x+w*.12)+'" y="'+(y+h*.13)+'" width="'+bw+'" height="'+bh+'" rx="2" fill="#b6a283" stroke="#8a795e" opacity=".8"/>';if(rr()>.5)s+='<circle cx="'+(x+w*.73)+'" cy="'+(y+h*.72)+'" r="'+Math.min(9,w*.09,h*.09)+'" fill="#b5aa89" stroke="#8a795e"/>';}
+  const style=n?k: ['study','hall','bed','store'][Math.floor(rng(seed+'/'+b.key+'/purpose')()*4)];
+  s+=houseDetails(b,style,seed);
   s+='</g>'+inkOutline(pts,seed+'/'+b.key,stroke,cur||sel?3.4:court?1.8:3.2);
-  if(n){const fs=Math.max(9,Math.min(20,(w-8)/Math.max(2,Array.from(n.n).length)));s+='<text class="roomlabel" x="'+cx+'" y="'+(cy+fs*.33)+'" text-anchor="middle" font-size="'+fs+'">'+esc(n.n)+'</text>';if(cur)s+='<circle cx="'+(cx+Math.min(w*.33,22))+'" cy="'+(cy-Math.min(h*.30,20))+'" r="6" fill="#a05648" stroke="#f8f0dc" stroke-width="2"/>';}
+  if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
+    s+='<rect x="'+(cx-tw/2)+'" y="'+(ly-fs*.86)+'" width="'+tw+'" height="'+(fs+5)+'" rx="3" fill="#f8efda" stroke="'+(cur?'#a05648':sel?'#74866a':'#c5b493')+'" stroke-width="'+(cur?1.5:.7)+'"/><text class="roomlabel" x="'+cx+'" y="'+ly+'" text-anchor="middle" font-size="'+fs+'">'+esc(n.n)+'</text>';
+    if(cur)s+='<circle cx="'+(x+w-10)+'" cy="'+(y+10)+'" r="6" fill="#a05648" stroke="#f8f0dc" stroke-width="2"/>';
+  }
+
   s+='</g>';
+ }
+ // Exterior window glyphs, no windows through a neighboring room.
+ for(const b of p.rooms){if(b.role!=='room'||b.w<40||b.h<40)continue;
+  const sides=[[b.x+b.w/2,b.y,false],[b.x+b.w/2,b.y+b.h,false],[b.x,b.y+b.h/2,true],[b.x+b.w,b.y+b.h/2,true]];
+  for(const [x,y,v] of sides){
+   const blocked=p.rooms.some(o=>o!==b&&(v?(o.x===x||o.x+o.w===x)&&y>=o.y-5&&y<=o.y+o.h+5:(o.y===y||o.y+o.h===y)&&x>=o.x-5&&x<=o.x+o.w+5));
+   if(blocked||p.doors.some(d=>Math.hypot(d.x-x,d.y-y)<26))continue;
+   const len=Math.min(28,(v?b.h:b.w)*.36),d=v?'M'+x+' '+(y-len/2)+'v'+len:'M'+(x-len/2)+' '+y+'h'+len;
+   s+=line(d,'#f1e7cc',5)+line(d,'#9c9478',1.1);
+   for(let j=-1;j<=1;j++){const q=j*len/3;s+=line(v?'M'+(x-3)+' '+(y+q)+'h6':'M'+(x+q)+' '+(y-3)+'v6','#8c8065',.9);}
+  }
  }
  // Highlight only recorded connections along the generated circulation graph.
  const edges=new Map(p.rooms.map(b=>[b.key,[]])),byKey=new Map(p.rooms.map(b=>[b.key,b]));

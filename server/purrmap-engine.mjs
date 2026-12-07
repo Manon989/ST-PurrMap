@@ -1,5 +1,5 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-function relief(seed,family){
+function relief(seed,family,wet=false){
  const N=81,M=61,field=new Float32Array(N*M),at=(x,y)=>field[y*N+x];
  let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
  const rand=()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296};
@@ -42,25 +42,83 @@ function relief(seed,family){
   hatches.push([cx,cy,Math.round(Math.max(0,Math.min(1000,cx-vx))),Math.round(Math.max(0,Math.min(1000,cy-vy)))]);
   if(hatches.length>=320)break;
  }
- return {version:1,contours,hatches:hatches.slice(0,320)};
+
+ // Priority-flood drainage: each cell drains toward an earlier popped cell.
+ // Depression filling gives an acyclic outlet network even on flat terrain.
+ const size=N*M,filled=new Float32Array(size),parent=new Int32Array(size).fill(-1),seen=new Uint8Array(size),order=[],heap=[];
+ const push=(id,v)=>{let i=heap.length;heap.push({id,v});while(i){let p=(i-1)>>1;if(heap[p].v<=v)break;heap[i]=heap[p];i=p;}heap[i]={id,v};};
+ const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].v<heap[c].v)c++;if(heap[c].v>=last.v)break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;};
+ const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+ const neighbors=(id,fn)=>{const x=id%N,y=(id/N)|0;for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy;if(xx>=0&&xx<N&&yy>=0&&yy<M)fn(yy*N+xx);}};
+ for(let y=0;y<M;y++)for(let x=0;x<N;x++)if(!x||!y||x===N-1||y===M-1){const id=y*N+x;seen[id]=1;filled[id]=field[id];push(id,filled[id]);}
+ while(heap.length){const {id}=pop();order.push(id);neighbors(id,k=>{if(seen[k])return;seen[k]=1;parent[k]=id;filled[k]=Math.max(field[k],filled[id]);push(k,filled[k]);});}
+ const accum=new Float32Array(size),rank=new Int32Array(size);
+ for(let i=0;i<size;i++){rank[order[i]]=i;const x=i%N,y=(i/N)|0;accum[i]=.7+.3*(1+Math.sin(x*.11+y*.07+phase))+.25*Math.min(1,field[i]);}
+ for(let k=order.length-1;k>=0;k--){const id=order[k],p=parent[id];if(p>=0){if(rank[p]>=k||filled[p]>filled[id]+1e-6)throw Error('invalid drainage');accum[p]+=accum[id];}}
+ const cell=id=>coord(id%N,(id/N)|0);
+ // Low-lying depression cells are joined into lake boundaries, not random ovals.
+ const lakes=[],lakeMask=new Uint8Array(size),visited=new Uint8Array(size),groups=[];
+ if(wet){
+  for(let id=0;id<size;id++){
+   if(visited[id]||filled[id]-field[id]<.035)continue;const q=[id];visited[id]=1;
+   for(let i=0;i<q.length;i++){const k=q[i],x=k%N,y=(k/N)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let xx=x+dx,yy=y+dy,j=yy*N+xx;if(xx<0||xx>=N||yy<0||yy>=M||visited[j]||filled[j]-field[j]<.035)continue;visited[j]=1;q.push(j);}}
+   if(q.length>=4&&q.length<=350)groups.push(q);
+  }
+  groups.sort((a,b)=>b.length-a.length);
+  for(const group of groups.slice(0,8)){
+   const members=new Set(group),edges=new Map(),add=(x,y,u,v)=>{const a=x+','+y,b=u+','+v;if(!edges.has(a))edges.set(a,[]);edges.get(a).push(b);};
+   for(const id of group){let x=id%N,y=(id/N)|0;
+    if(y===0||!members.has(id-N))add(x,y,x+1,y);
+    if(x===N-1||!members.has(id+1))add(x+1,y,x+1,y+1);
+    if(y===M-1||!members.has(id+N))add(x+1,y+1,x,y+1);
+    if(x===0||!members.has(id-1))add(x,y+1,x,y);
+   }
+   const loops=[];for(const [start,next] of edges){while(next.length){let k=start,path=[start],guard=0;do{const list=edges.get(k);if(!list?.length)break;k=list.pop();path.push(k);}while(k!==start&&++guard<1400);
+    if(k===start&&path.length>=5&&path.length<=260){const pts=path.flatMap(k=>{const [x,y]=k.split(',').map(Number);return coord(Math.max(0,Math.min(N-1,x-.5)),Math.max(0,Math.min(M-1,y-.5)));});loops.push(pts);}
+   }}
+   if(loops.length){for(const id of group)lakeMask[id]=1;lakes.push(...loops.slice(0,3));}
+  }
+ }
+ // Split stream network at confluences; width follows upstream catchment.
+ const rivers=[],stream=new Uint8Array(size),incoming=new Uint8Array(size),threshold=58;
+ if(wet){
+  for(let id=0;id<size;id++)if(parent[id]>=0&&accum[id]>=threshold)stream[id]=1;
+  for(let id=0;id<size;id++)if(stream[id]&&stream[parent[id]])incoming[parent[id]]++;
+  for(const id of [...order].reverse()){
+   if(!stream[id]||incoming[id]===1)continue;let k=id,pts=[...cell(k)],max=accum[k];
+   while(parent[k]>=0&&pts.length<520){const p=parent[k];pts.push(...cell(p));max=Math.max(max,accum[p]);k=p;if(!stream[k]||incoming[k]!==1)break;}
+   if(pts.length>=4)rivers.push({points:pts,width:Math.min(10,Math.max(2,Math.round(Math.sqrt(max)/4)))});
+  }
+ }
+ // One shared terrain field governs vegetation, mountain symbols and water.
+ const forest=[],mountains=[];
+ const separated=(list,x,y,min)=>list.every(a=>Math.hypot(x-a[0],y-a[1])>=min);
+ for(let y=3;y<M-3;y+=2)for(let x=3;x<N-3;x+=2){
+  const id=y*N+x,v=field[id],slope=Math.hypot(at(x+1,y)-at(x-1,y),at(x,y+1)-at(x,y-1)),[cx,cy]=cell(id);
+  if(v>.28&&slope<.22&&rand()<Math.min(.8,v*.68)&&separated(mountains,cx,cy,48))mountains.push([cx,cy,Math.min(100,Math.round(38+v*62))]);
+  const moisture=.28+.23*Math.sin(x*.09+y*.15+phase)+Math.min(.35,Math.log1p(accum[id])*.065);
+  if(!lakeMask[id]&&!stream[id]&&v>.065&&v<.44&&slope<.11&&moisture>.35&&rand()<moisture*.55&&separated(forest,cx,cy,34))forest.push([cx,cy,Math.round(35+moisture*45)]);
+ }
+ return {version:1,terrainVersion:2,contours,hatches:hatches.slice(0,320),rivers:rivers.slice(0,100),lakes:lakes.slice(0,16),forest:forest.slice(0,160),mountains:mountains.slice(0,110)};
 }
 
 export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local procedural relief; no AI or external requests.'};
 const cache=new Map();let job=null;let stopped=false;
-if(!isMainThread){parentPort.postMessage(relief(workerData.seed,workerData.family));}
+if(!isMainThread){parentPort.postMessage(relief(workerData.seed,workerData.family,workerData.wet));}
 export async function init(router){
  stopped=false;
- router.get('/status',(_req,res)=>res.json({version:'0.1.0',protocol:1,features:['relief'],active:!!job}));
+ router.get('/status',(_req,res)=>res.json({version:'0.2.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation'],active:!!job}));
  router.get('/relief',async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.
   if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'same-origin only'});
   const seed=req.query.seed,family=Number(req.query.family);
   if(typeof seed!=='string'||!/^[a-zA-Z0-9:_-]{1,80}$/.test(seed)||typeof req.query.family!=='string'||! /^[0-5]$/.test(req.query.family)||!Number.isInteger(family))return res.status(400).json({error:'invalid seed or family'});
-  const k=seed+':'+family;
+  if(req.query.wet!==undefined&&req.query.wet!=='0'&&req.query.wet!=='1')return res.status(400).json({error:'invalid wet flag'});
+  const wet=req.query.wet==='1',k=seed+':'+family+':'+Number(wet);
   if(cache.has(k)){const v=cache.get(k);cache.delete(k);cache.set(k,v);return res.json(v);}
   if(job||stopped)return res.status(503).json({error:'engine busy'});
   try{
-   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
+   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
    job=worker;
    const result=await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error('terrain timeout')),7000);

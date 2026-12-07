@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.9.3',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.9.4',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -293,7 +293,46 @@ function ecologicalTree(kind,x,y,z,variant){
  if(kind==='desert'||kind==='steppe')return '<g class="pm-eco-scrub" transform="translate('+x+' '+y+') scale('+z+')"><path d="M0 6V-4M0 2L-8 -5M0 1L7 -5" stroke="#8d8057" stroke-width="1.5" fill="none"/><path d="M-13 -2Q-12 -11 -5 -7Q-1 -13 4 -7Q11 -12 15 -4Q10 2 2 0Q-6 4 -13 -2Z" fill="'+(kind==='desert'?'#aaa16c':'#a1ad78')+'" stroke="#8b9169" stroke-width=".8"/></g>';
  return tree(x,y,z,variant);
 }
-function ecologicalGround(m,p,data){
+/* Shared, deterministic visual emphasis; never modifies geography. */
+function landscapeComposition(m,p,data){
+ const {W,H,nodes}=p,hf=data.heightfield,clamp=v=>Math.max(0,Math.min(1,v));
+ if(!hf)return {at:()=>1,focus:[],wash:()=>''};
+ const {cols,rows,values,scale}=hf,seed=m.seed||m.name,r=rng(seed+'/composition-v1'),span=Math.min(W/800,H/600);
+ const max=Math.max(...values)/scale||1,at=(x,y)=>values[Math.max(0,Math.min(rows-1,Math.round(y/H*(rows-1))))*cols+Math.max(0,Math.min(cols-1,Math.round(x/W*(cols-1))))]/scale;
+ const sea=(x,y)=>{const c=data.coast;return biomeAt(data.climate,W,H,x,y)==='sea'||(c&&c.mask[Math.max(0,Math.min(c.rows-1,Math.round(y/H*(c.rows-1))))][Math.max(0,Math.min(c.cols-1,Math.round(x/W*(c.cols-1))))]==='1');};
+ const candidates=[];
+ for(let j=2;j<rows-2;j+=2)for(let i=2;i<cols-2;i+=2){
+  const x=i*W/(cols-1),y=j*H/(rows-1),h=at(x,y);
+  if(sea(x,y)||x<W*.09||x>W*.91||y<H*.09||y>H*.91||nodes.some(n=>Math.hypot(n.x-x,n.y-y)<38*span))continue;
+  const mean=(at(x-24*span,y)+at(x+24*span,y)+at(x,y-24*span)+at(x,y+24*span))/4;
+  if(h<Math.max(.16,max*.33))continue;
+  candidates.push({x,y,h,score:h/max*.76+Math.max(0,h-mean)/max*.24+r()*.045});
+ }
+ candidates.sort((a,b)=>b.score-a.score);
+ const focus=[];
+ for(const a of candidates){if(focus.length===2)break;if(focus.some(b=>Math.hypot((a.x-b.x)/W,(a.y-b.y)/H)<.38))continue;focus.push(a);}
+ const angle=r()*Math.PI*2,phase=r()*Math.PI*2;
+ const strength=(x,y)=>{
+  const u=x/W,v=y/H,h=at(x,y)/max,wave=.5+.5*Math.sin((u*Math.cos(angle)+v*Math.sin(angle))*Math.PI*3.2+phase);
+  const local=focus.reduce((best,a,i)=>Math.max(best,(i?.70:1)*Math.exp(-(((x-a.x)/W)**2/.045+((y-a.y)/H)**2/.075))),0);
+  const edge=Math.min(1,Math.max(0,Math.min(u,1-u,v,1-v)/.13));
+  const label=nodes.reduce((best,n)=>Math.max(best,Math.exp(-((x-n.x)**2+(y-n.y)**2)/(2*(42*span)**2))),0);
+  return clamp((.30+.26*wave+.38*local+.20*clamp(h))*(.70+.30*edge)*(1-.36*label));
+ };
+ const fmt=v=>Math.round(v*10)/10;
+ const wash=()=>{if(!focus.length)return '';let defs='',marks='';
+  for(const [i,a] of focus.entries()){
+   const id='pm-comp-'+(hash(seed+'/composition/'+i)>>>0).toString(16),kind=biomeAt(data.climate,W,H,a.x,a.y);
+   const color=({snow:'#b5c7c4',desert:'#cfb185',steppe:'#b9bf91',tropical:'#91ac85',wetland:'#a0bca7'})[kind]||'#aabda0';
+   const rx=W*(i?.18:.24),ry=H*(i?.19:.25),opacity=i?.11:.17;
+   defs+='<radialGradient id="'+id+'"><stop offset="0" stop-color="'+color+'" stop-opacity="'+opacity+'"/><stop offset=".60" stop-color="'+color+'" stop-opacity="'+opacity*.55+'"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></radialGradient>';
+   marks+='<ellipse cx="'+fmt(a.x)+'" cy="'+fmt(a.y)+'" rx="'+fmt(rx)+'" ry="'+fmt(ry)+'" fill="url(#'+id+')"/>';
+  }
+  return '<g class="pm-composition-wash" pointer-events="none"><defs>'+defs+'</defs>'+marks+'</g>';
+ };
+ return {at:strength,focus,wash};
+}
+function ecologicalGround(m,p,data,composition){
  const c=data.climate;if(!c)return '';
  const {W,H,nodes}=p,{cols,rows,values,scale}=data.heightfield,span=Math.min(W/800,H/600),r=rng((m.seed||m.name)+'/biome-ground'),quality=getQuality(),cap=quality==='light'?45:quality==='fine'?110:75;
  const fmt=v=>Math.round(v*10)/10,used=[],groups={snow:[],desert:[],steppe:[],tropical:[],wetland:[]},candidates=[];
@@ -301,23 +340,25 @@ function ecologicalGround(m,p,data){
  const lakes=(data.lakes||[]).map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
  const wet=(x,y)=>water.some(a=>Math.hypot(a[0]-x,a[1]-y)<14*span)||lakes.some(a=>{let inside=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if(Math.hypot(u[0]-x,u[1]-y)<14*span)return true;if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])inside=!inside;}return inside;});
  for(let j=3;j<rows-3;j+=3)for(let i=3;i<cols-3;i+=3){const kind=c.types[j*cols+i],h=values[j*cols+i]/scale;if(!Object.hasOwn(groups,kind)||h>.40)continue;
-  candidates.push({kind,x:i*W/(cols-1),y:j*H/(rows-1),score:r()});
+  const x=i*W/(cols-1),y=j*H/(rows-1),weight=composition.at(x,y);
+  if(r()>.43+.57*weight)continue;
+  candidates.push({kind,x,y,score:r()-.32*weight});
  }
  candidates.sort((a,b)=>a.score-b.score);
  for(const {kind,x,y} of candidates){if(used.length>=cap)break;
   if(nodes.some(n=>Math.hypot(n.x-x,n.y-y)<32*span)||wet(x,y)||used.some(a=>Math.hypot(a[0]-x,a[1]-y)<25*span))continue;
-  const z=(.65+r()*.65)*span,attr=' transform="translate('+fmt(x)+' '+fmt(y)+') scale('+fmt(z)+')"';let a='';
+  const weight=composition.at(x,y),z=(.65+r()*.65)*span*(.78+.22*weight),attr=' transform="translate('+fmt(x)+' '+fmt(y)+') scale('+fmt(z)+')"';let a='';
   if(kind==='snow')a='<path d="M-14 3Q-9 -5 -3 -3T6 -5Q13 -5 16 2Q9 6 2 4T-14 3Z" fill="#e7e8de" stroke="#bccbc6" stroke-width=".65"/><path d="M-8 0Q-1 3 7 0" stroke="#a9c0be" fill="none" stroke-width=".7"/>';
   else if(kind==='desert')a='<path d="M-17 3Q-8 -9 0 -5Q8 -1 17 3Q7 0 -1 2Q-8 4 -17 3Z" fill="#d7bb86" stroke="#b69b6e" stroke-width=".75"/><path d="M-14 8Q-3 3 11 7M-10 12Q0 8 15 11" stroke="#b59b73" stroke-width=".7" fill="none" opacity=".8"/>';
   else if(kind==='steppe')a='<path d="M-10 5q1 -6 -3 -8M-7 5q0 -9 3 -12M0 5q-1 -5 -4 -7M4 5q1 -8 5 -11M10 5q1 -5 4 -6" stroke="#9ca56f" stroke-width="1.1" stroke-linecap="round" fill="none"/>';
   else if(kind==='tropical')a='<path d="M0 7V-6M0 -1Q-12 -12 -14 -4Q-8 0 0 2M0 -4Q8 -15 13 -8Q11 -1 0 0M0 3Q11 -4 14 2Q8 7 0 5" fill="#82a477" stroke="#557e5c" stroke-width=".7"/>';
   else a='<path d="M-12 5Q-5 1 0 5T12 5M-8 9Q0 6 9 9" stroke="#8aafa1" stroke-width=".8" fill="none"/><path d="M-5 5V-5M0 5Q-3 -1 1 -10M5 5Q7 -1 9 -4" stroke="#829e75" stroke-width="1.2" fill="none"/>';
-  groups[kind].push('<g'+attr+'>'+a+'</g>');used.push([x,y]);
+  groups[kind].push('<g opacity="'+fmt(.54+.46*weight)+'"'+attr+'>'+a+'</g>');used.push([x,y]);
  }
  return Object.entries(groups).map(([k,v])=>'<g class="pm-eco-ground-'+k+'">'+v.join('')+'</g>').join('');
 }
 
-function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],climate=null,atmosphere='soft'){
+function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],climate=null,atmosphere='soft',composition=null){
  const {cols,rows,values,scale}=field,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const at=(x,y)=>values[clamp(y,0,rows-1)*cols+clamp(x,0,cols-1)]/scale;
  const sample=(x,y)=>{x=clamp(x,0,1)*(cols-1);y=clamp(y,0,1)*(rows-1);const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;return (at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v;};
@@ -343,7 +384,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   const x=i/(cols-1),y=j/(rows-1),h=sample(x,y);if(h<threshold)continue;
   const a=rough(x,y),dx=2/(cols-1),dy=2/(rows-1),ridge=Math.max(0,a-(rough(x-dx,y)+rough(x+dx,y))/2,a-(rough(x,y-dy)+rough(x,y+dy))/2,a-(rough(x-dx,y-dy)+rough(x+dx,y+dy))/2);
   const px=x*W,py=y*H;if(!clear(px,py))continue;
-  candidates.push({x:px,y:py,h,score:h*.40+ridge*2.8+r()*.12});
+  candidates.push({x:px,y:py,h,score:h*.40+ridge*2.8+r()*.12+(composition?.at(px,py)||0)*.07});
  }
  candidates.sort((a,b)=>b.score-a.score);
  const max=quality==='light'?32:quality==='fine'?72:52,spacing=(quality==='light'?32:quality==='fine'?24:28)*span,peaks=[];
@@ -402,7 +443,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   const base=faces.slice().reverse().map(a=>[a.x,a.footY+6*span]);
   const silhouette='M'+outline.map(a=>pt(...a)).join('L')+'Q'+pt(last.x+last.w*.45,last.footY+12*span)+' '+pt(...base[0])+base.slice(1).map(a=>'L'+pt(...a)).join('')+'Q'+pt(first.x-first.w*.55,first.footY+12*span)+' '+pt(...outline[0])+'Z';
   const all=faces.map(bounds),whole=[Math.min(...all.map(b=>b[0])),Math.min(...all.map(b=>b[1])),Math.max(...all.map(b=>b[2])),Math.max(...all.map(b=>b[3]))];
-  const depth=mean/H,opacity=airy?(depth<.32?.70:depth<.55?.87:1):1;
+  const depth=mean/H,emphasis=faces.reduce((sum,a)=>sum+(composition?.at(a.x,a.y)??1),0)/faces.length,opacity=Math.round((airy?(depth<.32?.70:depth<.55?.87:1):1)*(.83+.17*emphasis)*100)/100;
   out+='<g class="pm-ink-range" opacity="'+opacity+'">';
   // A secondary silhouette extends the existing ridge, rather than inventing
   // unrelated mountains. Keep it within the same conservative protection test.
@@ -448,7 +489,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
    if(snow>=.12&&type!=='hill'){
     const capY=y+h*(.14+snow*.24);out+='<path class="pm-snowcap" data-snow="'+fmt(snow*100)+'" data-y="'+fmt(a.y/H)+'" d="M'+pt(x-w*.7,y-h*.12)+'H'+fmt(x+w*.8)+'V'+fmt(capY)+'L'+pt(x+w*.34,capY-h*.09)+'L'+pt(x+w*.19,capY+h*.12)+'L'+pt(x,capY-h*.08)+'L'+pt(x-w*.24,capY+h*.10)+'L'+pt(x-w*.52,capY-h*.06)+'Z" fill="#f0eee3" opacity=".94"/>';
    }
-   const ink=[],highlight=[],folds=quality==='light'?2:quality==='fine'?6:4;
+   const ink=[],highlight=[],folds=quality==='light'?2:Math.max(2,Math.round((quality==='fine'?6:4)*(.63+.37*(composition?.at(a.x,a.y)??1))));
    for(let i=0;i<folds;i++){const t=(i+1)/(folds+1),a1=[x-w*.15-w*.24*t,y+h*(.25+.30*t)],a2=[fx-w*(.17+.39*t),y+h*(.63+.12*t)],a3=[fx-w*(.35+.35*t),fy-2*span-local()*6*span];ink.push(curve([a1,[a1[0]+w*.035,a1[1]+h*.13],a2,a3]));
     const b1=[x+w*(.08+.27*t),y+h*(.30+.23*t)],b2=[fx+w*(.23+.36*t),y+h*(.68+.1*t)],b3=[fx+w*(.36+.33*t),fy-2*span];highlight.push(curve([b1,[b1[0]-w*.035,b1[1]+h*.15],b2,b3]));}
    out+='<path d="'+ink.join('')+'" stroke="'+(pal?.ink||'#60785b')+'" stroke-width="'+fmt(.9*span)+'" stroke-opacity=".75" fill="none" stroke-linecap="round"/><path d="'+highlight.join('')+'" stroke="'+(pal?.light||'#b2c3a0')+'" stroke-width="'+fmt(.75*span)+'" stroke-opacity=".74" fill="none" stroke-linecap="round"/></g>';
@@ -473,7 +514,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
 }
 
 
-function landscapeDetails(m,p,data){
+function landscapeDetails(m,p,data,composition){
  if(!data.heightfield)return '';
  const {W,H,nodes}=p,{cols,rows,values,scale}=data.heightfield,seed=m.seed||m.name,r=rng(seed+'/landscape-details'),q=getQuality(),span=Math.min(W/800,H/600);
  const at=(i,j)=>values[Math.max(0,Math.min(rows-1,j))*cols+Math.max(0,Math.min(cols-1,i))]/scale;
@@ -482,12 +523,12 @@ function landscapeDetails(m,p,data){
  const lakes=data.lakes.map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
  const wet=(x,y,d)=>water.some(a=>Math.hypot(x-a[0],y-a[1])<d*span)||lakes.some(a=>{let inPoly=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if(Math.hypot(x-u[0],y-u[1])<d*span)return true;if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])inPoly=!inPoly;}return inPoly;});
  const groups={grass:[],sand:[],rock:[],field:[]},chosen=[],cap=q==='light'?42:q==='fine'?125:80;
- const samples=[];for(let j=3;j<rows-3;j+=3)for(let i=3;i<cols-3;i+=3){const x=(i+(r()-.5)*2)/(cols-1)*W,y=(j+(r()-.5)*2)/(rows-1)*H,h=at(i,j),slope=Math.hypot(at(i+1,j)-at(i-1,j),at(i,j+1)-at(i,j-1));samples.push({x,y,h,slope,key:r()});}
+ const samples=[];for(let j=3;j<rows-3;j+=3)for(let i=3;i<cols-3;i+=3){const x=(i+(r()-.5)*2)/(cols-1)*W,y=(j+(r()-.5)*2)/(rows-1)*H,h=at(i,j),slope=Math.hypot(at(i+1,j)-at(i-1,j),at(i,j+1)-at(i,j-1));const weight=composition.at(x,y);if(r()<.40+.60*weight)samples.push({x,y,h,slope,key:r()-.40*weight});}
  samples.sort((a,b)=>a.key-b.key);
  for(const {x,y,h,slope} of samples){if(chosen.length>=cap)break;if(x<24*span||x>W-24*span||y<24*span||y>H-24*span||near(x,y,35)||wet(x,y,15)||chosen.some(a=>Math.hypot(x-a.x,y-a.y)<26*span))continue;
-  if(h>.38)continue;const town=nodes.some(n=>['settlement','hilltown'].includes(n.terrainRole)&&Math.hypot(x-n.x,y-n.y)<100*span);
+  if(h>.38||biomeAt(data.climate,W,H,x,y)==='sea')continue;const town=nodes.some(n=>['settlement','hilltown'].includes(n.terrainRole)&&Math.hypot(x-n.x,y-n.y)<100*span);
   const local=rng(seed+'/detail/'+Math.round(x)+'/'+Math.round(y)),biome=biomeAt(data.climate,W,H,x,y),type=biome==='desert'?'sand':biome==='snow'?'rock':town&&h<.15&&slope<.06&&local()<.48?'field':h>.17&&slope>.045?'rock':biome==='steppe'&&local()<.22?'sand':'grass';
-  chosen.push({x,y});const z=span*(.7+local()*.7),g=groups[type];
+  chosen.push({x,y});const z=span*(.7+local()*.7)*(.80+.20*composition.at(x,y)),g=groups[type];
   if(type==='field'){const w=10*z,h=7*z;g.push('<g transform="translate('+xy(x,y)+') rotate('+Math.round(local()*38-19)+')"><path d="M'+xy(-w,-h)+'H'+fmt(w)+'V'+fmt(h)+'H'+fmt(-w)+'Z" fill="#d0d1a3" stroke="#a9aa80" stroke-width=".6"/><path d="'+[1,2,3].map(i=>'M'+xy(-w+i*w/2,-h)+'V'+fmt(h)).join('')+'" stroke="#a9aa80" fill="none" stroke-width=".65"/></g>');}
   else if(type==='rock'){g.push('<g transform="translate('+xy(x,y)+') scale('+z+')"><path d="M-9 3L-5 -4 0 -6 4 1 8 -2 11 4Z" fill="#b8b9a1" stroke="#8c957c" stroke-width=".7"/><path d="M0 -6L-1 2M4 1L8 4" stroke="#7d8b77" fill="none" stroke-width=".65"/></g>');}
   else if(type==='sand'){g.push('<path d="M'+xy(x-10*z,y)+'q'+xy(5*z,-2*z)+' '+xy(10*z,0)+'t'+xy(10*z,0)+'M'+xy(x-5*z,y+4*z)+'q'+xy(4*z,-1*z)+' '+xy(9*z,0)+'" stroke="#b7a581" opacity=".55" fill="none" stroke-width="'+fmt(.8*span)+'"/>');}
@@ -499,7 +540,7 @@ function landscapeDetails(m,p,data){
 
 /* Lowland vegetation and alluvial texture patches, not political boundaries.
    The patch extent is constrained by the source elevation and sampled water. */
-function landscapeRegions(m,p,data){
+function landscapeRegions(m,p,data,composition){
  if(!data.heightfield)return '';
  const {W,H,nodes}=p,{cols,rows,values,scale}=data.heightfield,span=Math.min(W/800,H/600),r=rng((m.seed||m.name)+'/land-regions-v1'),quality=getQuality(),cap=quality==='light'?9:quality==='fine'?24:16;
  const max=Math.max(...values)/scale||1,at=(x,y)=>values[Math.max(0,Math.min(rows-1,Math.round(y/H*(rows-1))))*cols+Math.max(0,Math.min(cols-1,Math.round(x/W*(cols-1))))]/scale;
@@ -513,11 +554,11 @@ function landscapeRegions(m,p,data){
   if(v>max*.42||biomeAt(data.climate,W,H,x,y)==='sea'||inLake(x,y)||nodes.some(n=>Math.hypot(x-n.x,y-n.y)<47*span))continue;
   const biome=biomeAt(data.climate,W,H,x,y);
   const kind=biome==='desert'||biome==='snow'?'foothill':low(x,y)&&nearWater(x,y,48*span)?'alluvial':low(x,y)&&nearTown(x,y)?'cultivated':v>max*.17?'foothill':'meadow';
-  candidates.push({x,y,kind,biome,score:r()+(kind==='alluvial'?.19:kind==='cultivated'?.12:0)});
+  const weight=composition.at(x,y);if(r()<.55+.45*weight)candidates.push({x,y,kind,biome,score:r()+.34*weight+(kind==='alluvial'?.19:kind==='cultivated'?.12:0)});
  }
  candidates.sort((a,b)=>b.score-a.score);const chosen=[],out=[];
  for(const a of candidates){if(chosen.length>=cap)break;if(chosen.some(b=>Math.hypot(a.x-b.x,a.y-b.y)<82*span))continue;
-  const x=a.x,y=a.y,rx=(25+r()*28)*span,ry=(13+r()*19)*span,points=[];
+  const x=a.x,y=a.y,weight=composition.at(x,y),rx=(25+r()*28)*span*(.84+.16*weight),ry=(13+r()*19)*span*(.84+.16*weight),points=[];
   for(let i=0;i<12;i++){const t=i*Math.PI/6,f=.75+r()*.23;points.push([x+Math.cos(t)*rx*f,y+Math.sin(t)*ry*f]);}
   if(points.some(([u,v])=>u<12||v<12||u>W-12||v>H-12||at(u,v)>max*.48||biomeAt(data.climate,W,H,u,v)==='sea'||inLake(u,v)||nodes.some(n=>Math.hypot(n.x-u,n.y-v)<30*span)))continue;
   if(a.kind==='cultivated'&&points.some(([u,v])=>!low(u,v)||nearWater(u,v,10*span)))continue;
@@ -527,13 +568,13 @@ function landscapeRegions(m,p,data){
   const tones=[a.biome,a.biome,...points.map(([u,v])=>biomeAt(data.climate,W,H,u,v))].filter(k=>k!=='sea').map(k=>palette[k]||fallback);
   const fill='#'+[1,3,5].map(i=>Math.round(tones.reduce((sum,c)=>sum+parseInt(c.slice(i,i+2),16),0)/(tones.length||1)).toString(16).padStart(2,'0')).join('');
   let brush='';
-  for(let i=0;i<(quality==='light'?4:8);i++){
+  for(let i=0;i<Math.round((quality==='light'?4:8)*(.45+.55*weight));i++){
    const u=x+(r()-.5)*rx*1.15,v=y+(r()-.5)*ry*.85;
    if(a.kind==='cultivated'){const len=(8+r()*12)*span;brush+='M'+pt(u-len/2,v)+'q'+pt(len*.5,-2*span)+' '+pt(len,0);}
    else if(a.kind==='alluvial'){brush+='M'+pt(u-6*span,v)+'q'+pt(6*span,-2*span)+' '+pt(12*span,0);}
    else{brush+='M'+pt(u-2*span,v+2*span)+'l'+pt(-1*span,-4*span)+'m'+pt(4*span,4*span)+'l'+pt(2*span,-5*span);}
   }
-  out.push('<g class="pm-region-'+a.kind+'"><path d="'+d+'" fill="'+fill+'" opacity="'+(a.kind==='cultivated'?.42:.31)+'"/><path d="'+brush+'" stroke="'+(a.kind==='alluvial'?'#829f8a':'#9aa67d')+'" stroke-width="'+fmt(.8*span)+'" opacity=".48" fill="none" stroke-linecap="round"/></g>');
+  out.push('<g class="pm-region-'+a.kind+'"><path d="'+d+'" fill="'+fill+'" opacity="'+fmt((a.kind==='cultivated'?.42:.31)*(.70+.30*weight))+'"/><path d="'+brush+'" stroke="'+(a.kind==='alluvial'?'#829f8a':'#9aa67d')+'" stroke-width="'+fmt(.8*span)+'" opacity=".48" fill="none" stroke-linecap="round"/></g>');
  }
  return '<g class="pm-landscape-regions">'+out.join('')+'</g>';
 }
@@ -703,7 +744,7 @@ function marineLandscape(m,p,data,landArt){
 }
 
 /* Seeded forest communities on existing anchors, using shared river geometry. */
-function forestCommunities(m,p,data){
+function forestCommunities(m,p,data,composition){
  const {W,H,nodes}=p,span=Math.min(W/800,H/600),q=getQuality(),seed=m.seed||m.name,fmt=v=>Math.round(v*10)/10;
  const hf=data.heightfield,at=(x,y)=>hf?hf.values[Math.max(0,Math.min(hf.rows-1,Math.round(y/H*(hf.rows-1))))*hf.cols+Math.max(0,Math.min(hf.cols-1,Math.round(x/W*(hf.cols-1))))]/hf.scale:0;
  const coast=data.coast,sea=(x,y)=>coast&&coast.mask[Math.max(0,Math.min(coast.rows-1,Math.round(y/H*(coast.rows-1))))][Math.max(0,Math.min(coast.cols-1,Math.round(x/W*(coast.cols-1))))]==='1';
@@ -713,38 +754,42 @@ function forestCommunities(m,p,data){
  const wet=(x,y,r)=>segs.some(({a,b,margin})=>distance(x,y,a,b)<r+margin)||lakes.some(a=>{let inside=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if(distance(x,y,u,v)<r+3*span)return true;if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])inside=!inside;}return inside;});
  const clear=(x,y,r)=>x-r>5*span&&y-r>8*span&&x+r<W-5*span&&y+r<H-5*span&&!nodes.some(n=>Math.hypot(x-n.x,y-n.y)<27*span+r)&&!wet(x,y,r)&&[[0,0],[-r,0],[r,0],[0,-r],[0,r],[-r*.7,-r*.7],[r*.7,-r*.7],[-r*.7,r*.7],[r*.7,r*.7]].every(([u,v])=>!sea(x+u,y+v)&&biomeAt(data.climate,W,H,x+u,y+v)!=='sea');
  const chosen=[],groves=[],cap=q==='light'?100:q==='fine'?300:190;
- for(const [i,[u,v,scale]] of (data.forest||[]).entries()){
+ const anchors=(data.forest||[]).map((a,i)=>({a,i,weight:composition.at(a[0]*W/1000,a[1]*H/1000),rank:rng(seed+'/forest-rank/'+a[0]+'/'+a[1])()}));
+ if(hf)anchors.sort((a,b)=>(b.weight*.65+b.rank*.35)-(a.weight*.65+a.rank*.35)||a.i-b.i);
+ for(const {i,a:[u,v,scale],weight} of anchors){
   if(chosen.length>=cap)break;
   const x=u*W/1000,y=v*H/1000,local=rng(seed+'/community/'+u+'/'+v),kind=biomeAt(data.climate,W,H,x,y),h=at(x,y);
   if(kind==='sea'||alpineCover(data.climate,W,H,x,y)>.72||h>.54||!clear(x,y,10*span))continue;
   const slope=Math.hypot(at(x+10*span,y)-at(x-10*span,y),at(x,y+10*span)-at(x,y-10*span));if(slope>.17)continue;
   const dry=kind==='desert'||kind==='steppe',cold=kind==='snow',dense=kind==='tropical'||kind==='wetland';
   if(local()<(kind==='desert'?.82:kind==='steppe'?.47:cold?.45:0))continue;
-  const qty=dry?1+(local()<.20?1:0):cold?1+Math.floor(local()*2):q==='light'?2:dense?4+Math.floor(local()*3):2+Math.floor(local()*4),angle=local()*Math.PI*2,aspect=.55+local()*.4,group=[];
+  if(hf&&local()>.58+.42*weight)continue;
+  const baseQty=dry?1+(local()<.20?1:0):cold?1+Math.floor(local()*2):q==='light'?2:dense?4+Math.floor(local()*3):2+Math.floor(local()*4),qty=Math.max(1,Math.round(baseQty*(.55+.45*weight))),angle=local()*Math.PI*2,aspect=.55+local()*.4,group=[];
   for(let j=0;j<qty&&chosen.length<cap;j++){
    const a=angle+j*2.399+(local()-.5)*.8,d=j?(7+Math.sqrt(j)*6+local()*6)*span:0,tx=x+Math.cos(a)*d,ty=y+Math.sin(a)*d*aspect;
    const k=biomeAt(data.climate,W,H,tx,ty),e=at(tx,ty),z=Math.max(.17,Math.min(.66,(.23+scale*.004)*(j?.65+local()*.35:1)))*span;
    if(k==='sea'||alpineCover(data.climate,W,H,tx,ty)>.72||e>.54||Math.abs(e-h)>.13||!clear(tx,ty,24*z)||chosen.some(b=>Math.hypot(b.x-tx,b.y-ty)<Math.max(4*span,(b.z+z)*8)))continue;
-   const variant=j?Math.floor(local()*3):data.art?.forest?.[i],entry={x:tx,y:ty,z,kind:k,variant:Number.isInteger(variant)?((variant%3)+3)%3:Math.floor(local()*3)};
+   const variant=j?Math.floor(local()*3):data.art?.forest?.[i],entry={x:tx,y:ty,z,kind:k,weight:composition.at(tx,ty),variant:Number.isInteger(variant)?((variant%3)+3)%3:Math.floor(local()*3)};
    group.push(entry);chosen.push(entry);
   }
   if(group.length)groves.push(group);
  }
  let ground='',trees='';
  for(const group of groves){if(group.length<2)continue;for(const a of group){const fill=a.kind==='desert'?'#c9b58b':a.kind==='steppe'?'#bac195':a.kind==='snow'?'#c3d0c4':a.kind==='tropical'?'#91ad82':'#aebd94';ground+='<ellipse cx="'+fmt(a.x)+'" cy="'+fmt(a.y+2*span)+'" rx="'+fmt(10*a.z)+'" ry="'+fmt(5*a.z)+'" fill="'+fill+'" opacity=".42"/>';}}
- for(const a of chosen.sort((a,b)=>a.y-b.y))trees+='<g class="pm-community-tree" data-biome="'+a.kind+'">'+ecologicalTree(a.kind,fmt(a.x),fmt(a.y),a.z,a.variant)+'</g>';
+ for(const a of chosen.sort((a,b)=>a.y-b.y))trees+='<g class="pm-community-tree" data-biome="'+a.kind+'" opacity="'+fmt(.76+.24*a.weight)+'">'+ecologicalTree(a.kind,fmt(a.x),fmt(a.y),a.z,a.variant)+'</g>';
  return '<g class="pm-forest-communities"><g class="pm-grove-ground">'+ground+'</g><g class="pm-grove-canopy">'+trees+'</g></g>';
 }
 function paintTerrain(m,p,data){
  const {W,H}=p,seed=m.seed||m.name,r=rng(seed+'/terrain-v2-art');
+ const composition=landscapeComposition(m,p,data);
  const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
  const xy=(a,i)=>[Math.round(a[i]*W/1000*10)/10,Math.round(a[i+1]*H/1000*10)/10];
  const path=a=>'M'+Array.from({length:a.length/2},(_,i)=>xy(a,i*2).join(' ')).join('L');
  // Closed contour bands use the same field as slope strokes, mountains and waterways.
  let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
  if(data.heightfield){
-  s+=landscapeRegions(m,p,data)+landscapeDetails(m,p,data)+ecologicalGround(m,p,data);
-  s+='<g class="pm-illustrated-relief">'+terrainPainter(data.heightfield,W,H,getQuality(),seed,p.nodes,data.rivers,data.lakes,data.climate,data.atmosphere||'soft')+'</g>';
+  s+=composition.wash()+landscapeRegions(m,p,data,composition)+landscapeDetails(m,p,data,composition)+ecologicalGround(m,p,data,composition);
+  s+='<g class="pm-illustrated-relief">'+terrainPainter(data.heightfield,W,H,getQuality(),seed,p.nodes,data.rivers,data.lakes,data.climate,data.atmosphere||'soft',composition)+'</g>';
  }else{
  const land=atlasBlob(W/2,H/2,W*.48,H*.46,r,36);
  s+=atlasPolygon(land,'#e6e1c6','#b0a78a',.8);
@@ -757,7 +802,7 @@ function paintTerrain(m,p,data){
  s+='<path d="'+data.hatches.filter((_,i)=>getQuality()!=='light'||i%3===0).map(path).join(' ')+'" fill="none" stroke="#66765d" stroke-width=".85" opacity=".30" stroke-linecap="round"/>';
  for(const {a:[x,y,scale],i} of data.mountains.map((a,i)=>({a,i})).sort((a,b)=>a.a[1]-b.a[1])){const px=x*W/1000,py=y*H/1000;if(!near(px,py,33))s+=mountainMark(px,py,.38+scale*.009,r,data.art?.mountains[i]);}
  }
- s+=forestCommunities(m,p,data);
+ s+=forestCommunities(m,p,data,composition);
  // Paths are derived from the catchment network; no independently drawn random river.
  s+=paintWaterways(m,p,data);
  // Keep a geographic boundary treatment for named districts, not an asserted border.

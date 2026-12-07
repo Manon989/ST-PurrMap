@@ -373,6 +373,7 @@ function parseRelief(data){
   const arr=(a,max)=>{if(!Array.isArray(a)||a.length>max)throw Error('地形图层过大');return a;};
   const marks=(a,max)=>arr(a,max).map(p=>{if(!Array.isArray(p)||p.length!==3||p.some(v=>!Number.isInteger(v))||p[0]<0||p[0]>1000||p[1]<0||p[1]>1000||p[2]<1||p[2]>100)throw Error('地貌符号无效');return p;});
   result.terrainVersion=2;
+  const hf=data.heightfield;if(hf&&hf.cols===81&&hf.rows===61&&hf.scale===1000&&Array.isArray(hf.values)&&hf.values.length===81*61&&hf.values.every(v=>Number.isInteger(v)&&v>=0&&v<=4095))result.heightfield={cols:81,rows:61,scale:1000,values:hf.values.slice()};
   result.rivers=arr(data.rivers,100).map(r=>{if(!r||!Number.isInteger(r.width)||r.width<2||r.width>10)throw Error('河流宽度无效');return {points:path(r.points,4,520),width:r.width};});
   result.lakes=arr(data.lakes,16).map(a=>{const p=path(a,8,520);if(p[0]!==p.at(-2)||p[1]!==p.at(-1))throw Error('湖泊轮廓无效');return p;});
   result.mountains=marks(data.mountains,110);result.forest=marks(data.forest,160);
@@ -438,7 +439,7 @@ function houseDisplay(m,p,data){
 function enginePlan(m){return m.kind==='house'?housePlan(m):atlasPlan(m);}
 
 
-const ENGINE_EXPECTED='0.7.0';
+const ENGINE_EXPECTED='0.8.0';
 let engineStatusBusy=false,engineManageBusy=false;
 function engineStatusText(d){
  if(!d||typeof d.version!=='string'||!/^\d+\.\d+\.\d+$/.test(d.version))throw Error('状态格式无效');
@@ -500,7 +501,7 @@ function backendInk(m,p){
    }
   });
  }
- if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
+ if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.heightfield?'千峰竞秀已启用 · 连续地形光照 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
  if(box&&item?.status==='ready'&&item.data.selection){const v=item.data.selection;box.textContent+=' · 候选 '+v.attempts+' · 构图评分 '+v.quality+'/100'+(v.novelty===null?'':' · 差异指数 '+v.novelty+'/100');}
  if(box&&item?.status==='ready'){const source={memory:'内存命中',disk:'磁盘命中',shared:'共享任务',generated:'新计算'}[item.cacheSource];if(source)box.textContent+=' · '+source;}
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';

@@ -160,21 +160,85 @@ function cityscape(seed,family,count){
  return {version:1,cityVersion:1,rim:flat(rim),blocks,roads,buildings,parks};
 }
 
+
+function dwelling(seed,family,count){
+ let h=2166136261;for(const c of seed+'/dwelling-v1')h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
+ const r=()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296};
+ const rooms=[],doors=[],dir=[[1,0],[0,1],[-1,0],[0,-1]],phase=r()*Math.PI*2,orient=r()<.5?1:-1;
+ const roles=['room','court','corridor','gate'];
+ const box=(x,y,w,h,role)=>({x,y,w,h,role});
+ const bounds=(a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)];
+ const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ const shared=(a,b)=>{if(a.x+a.w===b.x||b.x+b.w===a.x){const lo=Math.max(a.y,b.y),hi=Math.min(a.y+a.h,b.y+b.h);if(hi-lo>=2)return {x:a.x+a.w===b.x?b.x:a.x,y:(lo+hi)/2,v:true,len:hi-lo};}
+  if(a.y+a.h===b.y||b.y+b.h===a.y){const lo=Math.max(a.x,b.x),hi=Math.min(a.x+a.w,b.x+b.w);if(hi-lo>=2)return {x:(lo+hi)/2,y:a.y+a.h===b.y?b.y:a.y,v:false,len:hi-lo};}return null;};
+ const add=b=>{b.key=rooms.length;rooms.push(b);return b;};
+ const courtBias=[.30,.36,.08,.40,.23,.16][family],branchBias=[.20,.42,.58,.32,.42,.50][family];
+ const root=add(box(0,0,family===2||family===5?9:8+Math.floor(r()*4),family===2||family===5?4:7+Math.floor(r()*4),family===2||family===5?'corridor':'court'));
+ let extent=[0,0,root.w,root.h],ordinary=0,extras=1;
+ const goal=Math.max(4,count+1),extraLimit=Math.min(18,Math.max(3,Math.ceil(count*.16)+2));
+ const tryGrow=role=>{
+  const candidates=[],dims=role==='court'?[7+Math.floor(r()*5),6+Math.floor(r()*4)]:role==='corridor'?[3+Math.floor(r()*2),5+Math.floor(r()*5)]:[4+Math.floor(r()*4),4+Math.floor(r()*4)];
+  // Every candidate attaches to an actual exposed wall, not a template cell.
+  // Each proposal is checked against all previously accepted rooms.
+  const parents=[...rooms].sort((a,b)=>a.key-b.key);
+  const subset=parents.length>52?[...parents.filter(b=>b.role!=='room').slice(0,18),...Array.from({length:42},()=>parents[Math.floor(r()*parents.length)]),...parents.slice(-8)]:parents;
+  for(const parent of new Set(subset))for(let side=0;side<4;side++){
+   let w=dims[0],h=dims[1];if((side%2===0)===(w<h)&&r()<.62)[w,h]=[h,w];
+   const length=side%2===0?parent.h:parent.w,span=side%2===0?h:w;
+   const offsets=[Math.round((length-span)/2),0,length-span,Math.floor(r()*(length+span-3))-span+2];
+   for(const off of new Set(offsets)){
+    const x=side===0?parent.x+parent.w:side===2?parent.x-w:parent.x+off;
+    const y=side===1?parent.y+parent.h:side===3?parent.y-h:parent.y+off;
+    const b=box(x,y,w,h,role),d=shared(parent,b);
+    if(!d||rooms.some(q=>overlap(q,b)))continue;
+    const e=bounds(extent,b),bw=e[2]-e[0],bh=e[3]-e[1],cx=x+w/2-root.w/2,cy=y+h/2-root.h/2,base=(extent[2]-extent[0])*(extent[3]-extent[1]),growth=(bw*bh-base)/Math.max(1,w*h);
+    const hall=parent.role!=='room',angle=Math.atan2(cy,cx);
+    const shape=[Math.abs(bw/bh-1.2),Math.abs(bw/bh-1),Math.abs((orient>0?bw/bh:bh/bw)-1.8),Math.abs(bw/bh-1.4),Math.abs(bw/bh-1.1),Math.abs((orient>0?bw/bh:bh/bw)-1.45)][family];
+    const wave=family===1?Math.cos(angle*2+phase):family===3?Math.cos(angle+phase):family===4?Math.sin(angle*3+phase):Math.sin(angle+phase);
+    const score=growth*.44+shape*.8+(hall?-1.4:branchBias<.4?1.2:.1)+Math.hypot(cx,cy)*.022+wave*.6+r()*2.8;
+    candidates.push({b,parent,d,e,score});
+   }
+  }
+  // Guaranteed exposed extreme wall; used only if bounded candidate search fails.
+  if(!candidates.length){const parent=rooms.reduce((a,b)=>b.x+b.w>a.x+a.w?b:a),b=box(parent.x+parent.w,parent.y,dims[0],dims[1],role),d=shared(parent,b);if(!d)throw Error('no growth edge');candidates.push({b,parent,d,e:bounds(extent,b),score:0});}
+  candidates.sort((a,b)=>a.score-b.score);
+  const chosen=candidates[Math.floor(r()*Math.min(candidates.length,Math.max(2,Math.ceil(branchBias*7))))];
+  const b=add(chosen.b);extent=chosen.e;doors.push({...chosen.d,a:chosen.parent.key,b:b.key});return b;
+ };
+ while(ordinary<goal){let role='room';if(extras<extraLimit&&ordinary>0&&r()<courtBias){role=r()<branchBias?'corridor':'court';extras++;}else ordinary++;
+  tryGrow(role);
+ }
+ // A real exposed south wall hosts the entrance; no opening into another room.
+ const extreme=rooms.reduce((a,b)=>b.y+b.h>a.y+a.h?b:a),gate=add(box(extreme.x+Math.floor((extreme.w-3)/2),extreme.y+extreme.h,3,3,'gate'));
+ extent=bounds(extent,gate);doors.push({...shared(extreme,gate),a:extreme.key,b:gate.key});
+ doors.push({x:gate.x+gate.w/2,y:gate.y+gate.h,v:false,len:gate.w,a:gate.key,b:null});
+ // Additional shared walls can create circulation loops, particularly between public spaces.
+ const existing=new Set(doors.filter(d=>d.b!==null).map(d=>[d.a,d.b].sort((a,b)=>a-b).join(':')));
+ for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++){
+  if(existing.has(i+':'+j)||rooms[i].role==='gate'||rooms[j].role==='gate')continue;
+  if(rooms[i].role==='room'&&rooms[j].role==='room')continue;
+  const d=shared(rooms[i],rooms[j]);if(d&&r()<.27)doors.push({...d,a:i,b:j});
+ }
+ const [x0,y0,x1,y1]=extent;
+ // Use integer half-units for exact shared-wall geometry on the client.
+ return {version:1,houseVersion:1,width:(x1-x0)*2,height:(y1-y0)*2,rooms:rooms.map(b=>({x:(b.x-x0)*2,y:(b.y-y0)*2,w:b.w*2,h:b.h*2,role:roles.indexOf(b.role)})),doors:doors.map(d=>({x:(d.x-x0)*2,y:(d.y-y0)*2,v:d.v,len:d.len*2,a:d.a,b:d.b}))};
+}
+
 export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local procedural relief; no AI or external requests.'};
 const cache=new Map();let job=null;let stopped=false;
-if(!isMainThread){parentPort.postMessage(workerData.kind==='city'?cityscape(workerData.seed,workerData.family,workerData.count):relief(workerData.seed,workerData.family,workerData.wet));}
+if(!isMainThread){parentPort.postMessage(workerData.kind==='house'?dwelling(workerData.seed,workerData.family,workerData.count):workerData.kind==='city'?cityscape(workerData.seed,workerData.family,workerData.count):relief(workerData.seed,workerData.family,workerData.wet));}
 export async function init(router){
  stopped=false;
- router.get('/status',(_req,res)=>res.json({version:'0.3.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi'],active:!!job}));
+ router.get('/status',(_req,res)=>res.json({version:'0.4.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth'],active:!!job}));
  const handle=kind=>async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.
   if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'same-origin only'});
   const seed=req.query.seed,family=Number(req.query.family);
   if(typeof seed!=='string'||!/^[a-zA-Z0-9:_-]{1,80}$/.test(seed)||typeof req.query.family!=='string'||! /^[0-5]$/.test(req.query.family)||!Number.isInteger(family))return res.status(400).json({error:'invalid seed or family'});
   if(req.query.wet!==undefined&&req.query.wet!=='0'&&req.query.wet!=='1')return res.status(400).json({error:'invalid wet flag'});
-  const count=kind==='city'?Number(req.query.count):0;
-  if(kind==='city'&&(typeof req.query.count!=='string'||!/^\d{1,3}$/.test(req.query.count)||count<1||count>200))return res.status(400).json({error:'invalid place count'});
-  const wet=req.query.wet==='1',k=kind+':'+seed+':'+family+':'+(kind==='city'?count:Number(wet));
+  const count=kind!=='world'?Number(req.query.count):0;
+  if(kind!=='world'&&(typeof req.query.count!=='string'||!/^\d{1,3}$/.test(req.query.count)||count<1||count>200))return res.status(400).json({error:'invalid place count'});
+  const wet=req.query.wet==='1',k=kind+':'+seed+':'+family+':'+(kind!=='world'?count:Number(wet));
   if(cache.has(k)){const v=cache.get(k);cache.delete(k);cache.set(k,v);return res.json(v);}
   if(job||stopped)return res.status(503).json({error:'engine busy'});
   try{
@@ -191,7 +255,7 @@ export async function init(router){
   }catch(e){console.warn('[PurrMap Engine]',e.message);if(!res.headersSent)res.status(503).json({error:'terrain unavailable'});}
   finally{const w=job;if(w)await w.terminate().catch(()=>{});if(job===w)job=null;}
  };
- router.get('/relief',handle('world'));router.get('/city',handle('city'));
+ router.get('/relief',handle('world'));router.get('/city',handle('city'));router.get('/house',handle('house'));
  console.log('[PurrMap Engine] local terrain and city ready');
 }
 export async function exit(){stopped=true;cache.clear();if(job)await job.terminate().catch(()=>{});}

@@ -237,17 +237,27 @@ function historicalHints(nodes,mode='auto'){
 function directionOkay(a,b,dir){const [u,v]=GEO_DIRECTIONS[dir],dx=a.x-b.x,dy=a.y-b.y,dot=dx*u+dy*v;return dot>14&&Math.abs(dx*v-dy*u)<=dot*.58;}
 
 // Stable display coordinates, separate from story coordinates and manual edits.
+// Persist the inputs of the deterministic generator, not a large SVG.
+function cleanGrowthRecipe(v){
+ if(!v||!['world','city'].includes(v.kind)||!Number.isInteger(v.family)||v.family<0||v.family>5||typeof v.seed!=='string'||!/^[a-f0-9]{1,8}$/.test(v.seed)||!Number.isInteger(v.budget)||v.budget<1||v.budget>3)return null;
+ const history=Array.isArray(v.history)?v.history.filter(x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x)).slice(-6):[];
+ if(v.kind==='world'&&(typeof v.wet!=='boolean'||!['inland','east','west','north','south','islands'].includes(v.coast)))return null;
+ if(v.kind==='city'&&(!Number.isInteger(v.count)||v.count<1||v.count>200||!['classic','river','port','hill','dry'].includes(v.profile)||!['none','wall','moat'].includes(v.fortification)))return null;
+ const fingerprint=typeof v.fingerprint==='string'&&/^[a-f0-9]{32}$/.test(v.fingerprint)?v.fingerprint:null;
+ return v.kind==='world'?{kind:v.kind,seed:v.seed,family:v.family,budget:v.budget,history,wet:v.wet,coast:v.coast,fingerprint}:{kind:v.kind,seed:v.seed,family:v.family,budget:v.budget,history,count:v.count,profile:v.profile,fortification:v.fortification,fingerprint};
+}
 function cleanGrowthLayout(raw,nodes){
  if(!raw||!Number.isFinite(raw.W)||!Number.isFinite(raw.H)||raw.W<800||raw.H<600||raw.W>4800||raw.H>3600)return null;
  const ids=new Set(nodes.map(n=>n.id)),pins=Object.create(null);
  for(const [id,q] of Object.entries(raw.pins||{}).slice(0,200))if(ids.has(id)&&Array.isArray(q)&&q.length===2&&q.every(Number.isFinite)&&q[0]>=0&&q[0]<=raw.W&&q[1]>=0&&q[1]<=raw.H)pins[id]=q.slice();
- return Object.keys(pins).length?{W:raw.W,H:raw.H,pins,streetCount:Number.isInteger(raw.streetCount)&&raw.streetCount>=1&&raw.streetCount<=200?raw.streetCount:null}:null;
+ return Object.keys(pins).length?{W:raw.W,H:raw.H,pins,streetCount:Number.isInteger(raw.streetCount)&&raw.streetCount>=1&&raw.streetCount<=200?raw.streetCount:null,gridCount:Number.isInteger(raw.gridCount)&&raw.gridCount>=1&&raw.gridCount<=200?raw.gridCount:null,recipe:cleanGrowthRecipe(raw.recipe)}:null;
 }
-function growthSignature(m){return JSON.stringify([m.seed,m.kind,m.name,m.geoMode,m.coastMode,m.climateMode,m.manualLayout,m.growthLayout,m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y,n.d,n.geo])]);}
+function growthSignature(m){return JSON.stringify([m.seed,m.kind,m.name,m.geoMode,m.coastMode,m.climateMode,m.rankBudget,m.variationHistory,m.manualLayout,m.growthLayout,m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y,n.d,n.geo])]);}
 function captureGrowthView(id,m,p,data){
  if(m.kind==='house'||!p?.nodes?.length)return;
  const pins=Object.create(null);for(const n of p.nodes)if(Number.isFinite(n.x)&&Number.isFinite(n.y))pins[n.id]=[n.x,n.y];
- const layout=cleanGrowthLayout({W:p.W,H:p.H,pins,streetCount:m.growthLayout?.streetCount||(m.kind==='city'&&data?.cityVersion===1?m.nodes.length:null)},m.nodes);
+ const recipe=m.growthLayout?.recipe||data?.growthRecipe||null;
+ const layout=cleanGrowthLayout({W:p.W,H:p.H,pins,streetCount:recipe?.kind==='city'?recipe.count:m.growthLayout?.streetCount||(m.kind==='city'&&data?.cityVersion===1?m.nodes.length:null),gridCount:p.gridCount||m.growthLayout?.gridCount||m.nodes.length,recipe},m.nodes);
  if(!layout)return;
  growthViews.delete(id);growthViews.set(id,{signature:growthSignature(m),layout});while(growthViews.size>100)growthViews.delete(growthViews.keys().next().value);
 }
@@ -298,7 +308,7 @@ function nextManualLayout(m,p,id,x,y){
  manual.pins[id]=[Math.round(x/p.W*10000)/10000,Math.round(y/p.H*10000)/10000];return manual;
 }
 
-function validate(s){if(!s||s.version!==2||!s.maps||!Object.hasOwn(s.maps,s.root))throw Error('无效地图格式');const ids=Object.keys(s.maps);if(ids.length>100)throw Error('地图数量过多');const out={version:2,worldpack:cleanWorldpack(s.worldpack),root:s.root,maps:Object.create(null),position:null,history:[]};const safeId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);const text=(v,n)=>String(v??'').slice(0,n);for(const id of ids){const m=s.maps[id];if(!safeId(id)||!m||!['world','city','house'].includes(m.kind)||!Array.isArray(m.nodes)||m.nodes.length>200||!Array.isArray(m.roads))throw Error('地图资料无效');const seen=new Set();const ns=m.nodes.map(n=>{if(!n||!safeId(n.id)||seen.has(n.id)||!Number.isFinite(n.x)||!Number.isFinite(n.y)||n.x<0||n.y<0||n.x>4800||n.y>3600)throw Error('地点座标或ID无效');seen.add(n.id);return {id:n.id,n:text(n.n,50),t:text(n.t,30),d:text(n.d,2000),x:n.x,y:n.y,w:Math.max(60,Math.min(650,Number(n.w)||150)),h:Math.max(50,Math.min(500,Number(n.h)||125)),outline:cleanOutline(n.outline),material:['wood','stone','grass','sand','land'].includes(n.material)?n.material:null,next:safeId(n.next)?n.next:null,geo:n.geo&&typeof n.geo==='object'?{anchor:n.geo.anchor,direction:n.geo.direction}:null};});for(const n of ns)n.geo=cleanGeoRelation(n.geo,n.id,seen);const roads=[];for(const r of m.roads){if(!Array.isArray(r)||r.length!==2||!seen.has(r[0])||!seen.has(r[1])||r[0]===r[1])throw Error('道路端点无效');if(!roads.some(x=>x.includes(r[0])&&x.includes(r[1])))roads.push(r);}out.maps[id]={name:text(m.name,80),kind:m.kind,parent:safeId(m.parent)?m.parent:null,parentNode:safeId(m.parentNode)?m.parentNode:null,seed:text(m.seed,80),width:Math.max(800,Math.min(4800,Math.ceil((Math.max(0,...ns.map(n=>n.x))+120)/800)*800)),height:Math.max(600,Math.min(3600,Math.ceil((Math.max(0,...ns.map(n=>n.y))+120)/600)*600)),nodes:ns,roads,current:null};out.maps[id].geoMode=m.geoMode==='off'?'off':'auto';out.maps[id].coastMode=COAST_MODES.includes(m.coastMode)?m.coastMode:'auto';out.maps[id].climateMode=climateMode(m);out.maps[id].manualLayout=cleanManualLayout(m.manualLayout,ns);const growth=m.kind==='house'?null:cleanGrowthLayout(m.growthLayout,ns);if(growth)out.maps[id].growthLayout=growth;out.maps[id].rankBudget=cleanRankBudget(m.rankBudget);out.maps[id].variationHistory=cleanVariationHistory(m.variationHistory);if(m.scene)out.maps[id].scene=cleanScene(m.scene);Object.assign(out.maps[id],sceneExtent(out.maps[id]));}if(out.maps[out.root].parent)throw Error('根地图不能有上级');for(const [id,m] of Object.entries(out.maps)){if(id!==out.root){const p=out.maps[m.parent];if(!p||!p.nodes.some(n=>n.id===m.parentNode&&n.next===id))throw Error('上级地图不存在');}let p=id,seen=new Set();while(p){if(seen.has(p)||!out.maps[p])throw Error('地图层级循环');seen.add(p);p=out.maps[p].parent;}for(const n of m.nodes){if(n.next&&(!out.maps[n.next]||out.maps[n.next].parent!==id||out.maps[n.next].parentNode!==n.id))throw Error('下级地图关系无效');}}if(s.position&&out.maps[s.position.map]?.nodes.some(n=>n.id===s.position.node))out.position={map:s.position.map,node:s.position.node};if(Array.isArray(s.history))out.history=s.history.slice(-500).filter(h=>out.maps[h.map]?.nodes.some(n=>n.id===h.node)).map(h=>({map:h.map,node:h.node,time:text(h.time,40),date:text(h.date,100),source:text(h.source,20),floor:Number.isInteger(h.floor)?h.floor:null}));if(s.scan&&Number.isInteger(s.scan.n)&&s.scan.n>=0&&typeof s.scan.h==='string'&&s.scan.h.length<40)out.scan={n:s.scan.n,h:s.scan.h};return out;}
+function validate(s){if(!s||s.version!==2||!s.maps||!Object.hasOwn(s.maps,s.root))throw Error('无效地图格式');const ids=Object.keys(s.maps);if(ids.length>100)throw Error('地图数量过多');const out={version:2,worldpack:cleanWorldpack(s.worldpack),root:s.root,maps:Object.create(null),position:null,history:[]};const safeId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);const text=(v,n)=>String(v??'').slice(0,n);for(const id of ids){const m=s.maps[id];if(!safeId(id)||!m||!['world','city','house'].includes(m.kind)||!Array.isArray(m.nodes)||m.nodes.length>200||!Array.isArray(m.roads))throw Error('地图资料无效');const seen=new Set();const ns=m.nodes.map(n=>{if(!n||!safeId(n.id)||seen.has(n.id)||!Number.isFinite(n.x)||!Number.isFinite(n.y)||n.x<0||n.y<0||n.x>4800||n.y>3600)throw Error('地点座标或ID无效');seen.add(n.id);return {id:n.id,n:text(n.n,50),t:text(n.t,30),d:text(n.d,2000),x:n.x,y:n.y,w:Math.max(60,Math.min(650,Number(n.w)||150)),h:Math.max(50,Math.min(500,Number(n.h)||125)),outline:cleanOutline(n.outline),material:['wood','stone','grass','sand','land'].includes(n.material)?n.material:null,next:safeId(n.next)?n.next:null,geo:n.geo&&typeof n.geo==='object'?{anchor:n.geo.anchor,direction:n.geo.direction}:null};});for(const n of ns)n.geo=cleanGeoRelation(n.geo,n.id,seen);const roads=[];for(const r of m.roads){if(!Array.isArray(r)||r.length!==2||!seen.has(r[0])||!seen.has(r[1])||r[0]===r[1])throw Error('道路端点无效');if(!roads.some(x=>x.includes(r[0])&&x.includes(r[1])))roads.push(r);}out.maps[id]={name:text(m.name,80),kind:m.kind,parent:safeId(m.parent)?m.parent:null,parentNode:safeId(m.parentNode)?m.parentNode:null,seed:text(m.seed,80),width:Math.max(800,Math.min(4800,Math.ceil((Math.max(0,...ns.map(n=>n.x))+120)/800)*800)),height:Math.max(600,Math.min(3600,Math.ceil((Math.max(0,...ns.map(n=>n.y))+120)/600)*600)),nodes:ns,roads,current:null};out.maps[id].geoMode=m.geoMode==='off'?'off':'auto';out.maps[id].coastMode=COAST_MODES.includes(m.coastMode)?m.coastMode:'auto';out.maps[id].climateMode=climateMode(m);out.maps[id].manualLayout=cleanManualLayout(m.manualLayout,ns);const growth=m.kind==='house'?null:cleanGrowthLayout(m.growthLayout,ns);if(growth){if(growth.recipe&&(growth.recipe.kind!==m.kind||growth.recipe.seed!==hash(String(out.maps[id].seed||out.maps[id].name)).toString(16)||growth.recipe.family!==atlasFamily(out.maps[id])))growth.recipe=null;out.maps[id].growthLayout=growth;}out.maps[id].rankBudget=cleanRankBudget(m.rankBudget);out.maps[id].variationHistory=cleanVariationHistory(m.variationHistory);if(m.scene)out.maps[id].scene=cleanScene(m.scene);Object.assign(out.maps[id],sceneExtent(out.maps[id]));}if(out.maps[out.root].parent)throw Error('根地图不能有上级');for(const [id,m] of Object.entries(out.maps)){if(id!==out.root){const p=out.maps[m.parent];if(!p||!p.nodes.some(n=>n.id===m.parentNode&&n.next===id))throw Error('上级地图不存在');}let p=id,seen=new Set();while(p){if(seen.has(p)||!out.maps[p])throw Error('地图层级循环');seen.add(p);p=out.maps[p].parent;}for(const n of m.nodes){if(n.next&&(!out.maps[n.next]||out.maps[n.next].parent!==id||out.maps[n.next].parentNode!==n.id))throw Error('下级地图关系无效');}}if(s.position&&out.maps[s.position.map]?.nodes.some(n=>n.id===s.position.node))out.position={map:s.position.map,node:s.position.node};if(Array.isArray(s.history))out.history=s.history.slice(-500).filter(h=>out.maps[h.map]?.nodes.some(n=>n.id===h.node)).map(h=>({map:h.map,node:h.node,time:text(h.time,40),date:text(h.date,100),source:text(h.source,20),floor:Number.isInteger(h.floor)?h.floor:null}));if(s.scan&&Number.isInteger(s.scan.n)&&s.scan.n>=0&&typeof s.scan.h==='string'&&s.scan.h.length<40)out.scan={n:s.scan.n,h:s.scan.h};return out;}
 function save(){if(preview)return;if(embedded){if(!loaded){note('聊天地图尚未载入');return;}if(savePending){saveQueued=true;return;}savePending=true;parent.postMessage({type:'purrmap:save',state,stamp:revision},location.origin);$('saveStatus').textContent='储存中…';}else{try{localStorage.setItem(storageKey,JSON.stringify(state));$('saveStatus').textContent='本机已保存'}catch(e){$('saveStatus').textContent='未能保存';note('请汇出地图备份');}}}
 function revisionEqual(a,b){return !!a&&!!b&&a.n===b.n&&a.h===b.h;}
 window.addEventListener('message',e=>{if(!embedded||e.source!==parent||e.origin!==location.origin)return;let d=e.data;if(d?.type==='purrmap:focus-map'&&loaded&&Object.hasOwn(state.maps,d.map)){switchMap(d.map);return;}if(d?.type==='purrmap:load'){try{revision=d.stamp;loaded=true;savePending=false;saveQueued=false;if(autoCommit)clearTimeout(autoCommit.timer);autoCommit=null;rememberView();clearLayoutHistory();state=d.state?validate(d.state):blankState();if(d.rollback){discardStale();smartMvuPath=null;autoLast=null;note('剧情已回溯：恢复相容地图检查点。');}else if(draft)discardStale();if(panelVisible)switchMap(state.maps[mapId]?mapId:state.root);else{mapId=state.maps[mapId]?mapId:state.root;needsRender=true;}$('saveStatus').textContent='聊天存档'}catch(err){note(err.message)}}if(d?.type==='purrmap:revision'){if(!revisionEqual(revision,d.stamp)){discardStale();clearLayoutHistory();}revision=d.stamp;}if(d?.type==='purrmap:saved'){if(autoCommit||d.requestId){if(autoCommit&&d.requestId===autoCommit.id)finishAutoCommit(d);return;}savePending=false;$('saveStatus').textContent=d.ok?'聊天已保存':'保存失败，请汇出';if(!d.ok){saveQueued=false;note(d.error||'保存失败');}else if(saveQueued){saveQueued=false;save();}}if(d?.type==='purrmap:visibility'){panelVisible=d.visible;if(panelVisible&&needsRender){needsRender=false;if(state.maps[mapId])render();else switchMap(state.root);}if(panelVisible){syncSceneryRaster();apply();}else{cancelRasterJob();releaseViewportCanvas();}}if(d?.type==='purrmap:mvu'){lastMvu=d.location;if(loaded&&revisionEqual(revision,d.stamp))applyMvu(d.location);}});
@@ -367,8 +377,8 @@ function elementPoints(e){
 // only the existing node IDs and recorded links are interactive/canonical.
 const atlasFamilies={city:['中轴街坊','环形街市','斜向街网','组团街巷','带状聚落','放射街区'],world:['连绵山原','河谷平原','环状盆地','分水山岭','多域组团','丘陵长廊']};
 function atlasFamily(m){const match=String(m.seed||'').match(/:[cw]([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%6;}
-function makeAtlas(m){
- const count=m.nodes.length,city=m.kind==='city',family=atlasFamily(m),seed=String(m.seed||m.name),r=rng(seed+'/atlas-layout'),cols=Math.max(3,Math.ceil(Math.sqrt(Math.max(12,count)*1.38))),rows=Math.max(3,Math.ceil(Math.max(12,count)/cols));
+function makeAtlas(m,gridOnly=null){
+ const count=gridOnly??m.nodes.length,city=m.kind==='city',family=atlasFamily(m),seed=String(m.seed||m.name),r=rng(seed+'/atlas-layout'),cols=Math.max(3,Math.ceil(Math.sqrt(Math.max(12,count)*1.38))),rows=Math.max(3,Math.ceil(Math.max(12,count)/cols));
  const W=m.growthLayout?.W||Math.max(800,Math.ceil(cols*116/100)*100),H=m.growthLayout?.H||Math.max(600,Math.ceil(rows*108/100)*100),margin=78;
  const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),point=(x,y)=>[Math.round(clamp(x,40,W-40)),Math.round(clamp(y,40,H-40))];
  const slots=[],sx=(W-2*margin)/(cols-1),sy=(H-2*margin)/(rows-1),phase=r()*Math.PI*2;
@@ -409,7 +419,9 @@ function makeAtlas(m){
   const candidates=[];for(const p of slots)for(const q of [at(p.i+1,p.j),at(p.i,p.j+1)])if(q)candidates.push([p,q,Math.hypot(p.x-q.x,p.y-q.y)]);
   candidates.sort((a,b)=>a[2]-b[2]);for(const [a,b] of candidates)if(union(a.key,b.key))add(a,b,false);
  }
- return {W,H,cols,rows,slots,nodes,byId,edges,family,phase};
+ const gridCount=m.growthLayout?.gridCount||count;
+ if(gridOnly===null&&city&&gridCount!==count){const fixed=makeAtlas({...m,nodes:[]},gridCount);return {W,H,cols:fixed.cols,rows:fixed.rows,slots:fixed.slots,nodes,byId,edges:fixed.edges,family,phase,gridCount};}
+ return {W,H,cols,rows,slots,nodes,byId,edges,family,phase,gridCount};
 }
 const atlasCache=new Map();
 function atlasPlan(m){const k=JSON.stringify([getWorldpack().id,m.kind,m.seed,m.name,cleanRankBudget(m.rankBudget),cleanVariationHistory(m.variationHistory),m.geoMode,m.coastMode,m.growthLayout,m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y,n.d,n.geo])]);if(atlasCache.has(k))return atlasCache.get(k);const p=makeAtlas(m);if(atlasCache.size>=6)atlasCache.delete(atlasCache.keys().next().value);atlasCache.set(k,p);return p;}
@@ -426,6 +438,7 @@ function atlasLabels(m,p,data=null){
 
 function coastMode(m){
  if(m.kind!=='world')return 'inland';
+ if(m.growthLayout?.recipe?.kind==='world')return m.growthLayout.recipe.coast;
  if(COAST_MODES.includes(m.coastMode)&&m.coastMode!=='auto')return m.coastMode;
  const text=m.nodes.map(n=>n.n+' '+n.t+' '+(n.d||'')).join('；');
  if(/群岛|群島|列岛|列島|群岛国家|海岛王国/.test(text))return 'islands';
@@ -452,6 +465,7 @@ function coastIslands(c){
 }
 
 function worldWaterWanted(m){
+ if(m.growthLayout?.recipe?.kind==='world')return m.growthLayout.recipe.wet;
  if(coastMode(m)!=='inland')return true;
  const wet=m.nodes.some(n=>getWorldpack().hasWater(n)||/渡口|津渡$|[桥橋]$/.test(n.n||'')||/河流|江河|湖泊|河畔|江畔|沿江|沿河|水乡|水鄉|水网|水網|运河|運河|渡口|码头|碼頭|江南|长江|長江/.test(n.d||''));
  if(wet)return true;
@@ -547,8 +561,7 @@ const cityDisplayCache=new WeakMap();let cityArtCache=new WeakMap();
 const regionalCityCache=new WeakMap();
 function regionalCity(m,data){
  if(!data?.cityVersion)return data;
- const parent=state.maps[m.parent]?.nodes.find(n=>n.id===m.parentNode),pack=worldRenderer(),profile=pack.cityProfile?.(m,parent)||'classic';
- const mode=pack.cityFortification?.(m,parent,profile)||'none',key=profile+'/'+mode;
+ const pack=worldRenderer(),shape=data.growthRecipe?.kind==='city'?data.growthRecipe:cityShapeRecipe(m),profile=shape.profile,mode=shape.fortification,key=profile+'/'+mode;
  const old=regionalCityCache.get(data);if(old?.key===key)return old.data;
  const base=pack.shapeRegionalCity?.(data,profile)||data,shaped=pack.fortifyCity?.(base,mode)||base;regionalCityCache.set(data,{key,data:shaped});return shaped;
 }
@@ -791,6 +804,21 @@ async function clearEngineCache(){
  finally{engineManageBusy=false;$('engineRefresh').disabled=false;}
 }
 
+function cityShapeRecipe(m){
+ const old=m.growthLayout?.recipe;
+ if(old?.kind==='city')return {profile:old.profile,fortification:old.fortification};
+ const parent=state.maps[m.parent]?.nodes.find(n=>n.id===m.parentNode),pack=worldRenderer(),profile=pack.cityProfile?.(m,parent)||'classic';
+ return {profile,fortification:pack.cityFortification?.(m,parent,profile)||'none'};
+}
+function atlasBackendRecipe(m,p){
+ const old=m.growthLayout?.recipe,seed=hash(String(m.seed||m.name)).toString(16);
+ if(old?.kind===m.kind&&old.seed===seed&&old.family===p.family)return old;
+ const shared={kind:m.kind,seed,family:p.family,budget:cleanRankBudget(m.rankBudget),history:cleanVariationHistory(m.variationHistory),fingerprint:null};
+ return m.kind==='world'?{...shared,wet:worldWaterWanted(m),coast:coastMode(m)}:{...shared,count:m.growthLayout?.streetCount||m.nodes.length,...cityShapeRecipe(m)};
+}
+function atlasRecipeURL(r){
+ return '/api/plugins/purrmap-engine/'+(r.kind==='world'?'relief':'city')+'?seed='+encodeURIComponent(r.seed)+'&family='+r.family+(r.kind==='world'?'&wet='+(r.wet?'1':'0')+'&coast='+r.coast:'&count='+r.count)+'&budget='+r.budget+(r.history.length?'&history='+encodeURIComponent(r.history.join(',')):'');
+}
 function backendInk(m,p){
  const box=$('engineStatus'),retry=$('engineRetry');
  if(m.kind==='house'&&p.semanticHouse){if(box)box.textContent='通用建筑规划 · '+houseProfileLabels[p.houseProfile]+' · '+(houseShapeLabels[p.houseShape]||'平面')+' · 零模型请求';if(retry)retry.hidden=true;return '';}
@@ -801,14 +829,14 @@ function backendInk(m,p){
   item={status:'pending'};backendResults.set(p,item);
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
   const seed=hash(String(m.seed||m.name)).toString(16);
-  const wet=worldWaterWanted(m);
-  const url='/api/plugins/purrmap-engine/'+(m.kind==='world'?'relief':m.kind)+'?seed='+encodeURIComponent(seed)+'&family='+p.family+(m.kind==='world'?'&wet='+(wet?'1':'0')+'&coast='+coastMode(m):'&count='+(m.kind==='city'?(m.growthLayout?.streetCount||m.nodes.length):m.nodes.length))+rankQuery(m);
+  const recipe=m.kind==='house'?null:atlasBackendRecipe(m,p);
+  const url=recipe?atlasRecipeURL(recipe):'/api/plugins/purrmap-engine/house?seed='+encodeURIComponent(seed)+'&family='+p.family+'&count='+m.nodes.length+rankQuery(m);
   const request=()=>fetch(url,{credentials:'same-origin',signal:ctl.signal,cache:'no-store'});
   request().then(async response=>{if(response.status===503&&response.headers.get('Retry-After')==='1'&&!ctl.signal.aborted){await new Promise(resolve=>setTimeout(resolve,1100));if(!ctl.signal.aborted&&active()?.kind===m.kind&&enginePlan(active())===p&&panelVisible&&backendEnabled)response=await request();}return response;}).then(async response=>{
    if(response.status===404||response.status===401||response.status===403){backendUnavailable.add(m.kind);throw Error('后端未安装、未升级或不可访问');}
    if(!response.ok)throw Error('后端暂不可用');
    item.cacheSource=response.headers.get('X-PurrMap-Cache');const body=await response.text();if(body.length>300000)throw Error('地形资料过大');
-   const raw=JSON.parse(body),data=(m.kind==='house'?parseHouse:m.kind==='city'?parseCity:parseRelief)(raw);parseArt(raw,data);parseSelection(raw,data);if(m.kind==='house')houseDisplay(m,p,data);item.data=data;item.status='ready';
+   const raw=JSON.parse(body),data=(m.kind==='house'?parseHouse:m.kind==='city'?parseCity:parseRelief)(raw);parseArt(raw,data);parseSelection(raw,data);if(recipe){data.growthRecipe=cleanGrowthRecipe({...recipe,fingerprint:data.selection?.fingerprint||null});if(recipe.fingerprint&&recipe.fingerprint!==data.selection?.fingerprint)item.recipeMismatch=true;}if(m.kind==='house')houseDisplay(m,p,data);item.data=data;item.status='ready';
   }).catch(()=>{item.status='failed';}).finally(()=>{
    clearTimeout(timer);if($('enginePanel')?.open&&panelVisible)refreshEngineStatus();
    if(active()?.kind===m.kind&&enginePlan(active())===p){
@@ -820,6 +848,7 @@ function backendInk(m,p){
  if(box&&item?.status==='ready'&&m.kind==='world'&&item.data.heightfield){const plan=worldDisplay(m,p,item.data),unmatched=plan.nodes.filter(n=>!n.terrainMatched).length,pins=Object.keys(m.manualLayout?.pins||{}).length;if(item.data.coast)box.textContent+=' · '+(item.data.coast.mode==='islands'?'群岛':'海陆地形');else if(coastMode(m)!=='inland')box.textContent+=' · 海岸需新版后端';box.textContent+=' · '+({auto:'混合生态',cold:'寒地生态',arid:'干旱生态',humid:'湿热生态',temperate:'温带生态'}[climateMode(m)]);if(m.nodes.some(n=>/冰川|冰河/.test(n.n+' '+(n.d||''))))box.textContent+=' · 冰川地貌未模拟（仅积雪环境）';if(plan.climateUnmatched)box.textContent+=' · '+plan.climateUnmatched+' 处生态条件待核对';if(plan.geoHints)box.textContent+=' · '+plan.geoHints+' 处历史地名参考';if(plan.geoUnmatched)box.textContent+=' · '+plan.geoUnmatched+' 条明确方位待核对';if(unmatched)box.textContent+=' · '+unmatched+' 处地形条件未完全匹配';if(pins)box.textContent+=' · '+pins+' 处手动定位优先';}
  if(box&&item?.status==='ready'&&item.data.selection){const v=item.data.selection;box.textContent+=' · 候选 '+v.attempts+' · 构图评分 '+v.quality+'/100'+(v.novelty===null?'':' · 差异指数 '+v.novelty+'/100');}
  if(box&&item?.status==='ready'){const source={memory:'内存命中',disk:'磁盘命中',shared:'共享任务',generated:'新计算'}[item.cacheSource];if(source)box.textContent+=' · '+source;}
+ if(box&&item?.status==='ready'&&item.recipeMismatch)box.textContent+=' · 原地形指纹不一致，可能是引擎版本变化';
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';
  if(item?.status!=='ready'||item.data.terrainVersion===2||item.data.cityVersion===1||item.data.houseVersion===1)return '';
  const scale=(a,i)=>Math.round(a[i]*p.W/1000)+' '+Math.round(a[i+1]*p.H/1000);
@@ -837,7 +866,7 @@ function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embed
  const regionalData=m.kind==='world'&&data?.heightfield?{...data,climate:climateField(m,data)}:null;
  const heritage=routes?worldRenderer().transportVignettes?.(m,p,regionalData,routes)||'':'';
  const info=$('pmRouteNote');info.textContent=routes?'水系及道路走向为地形推演 · '+routes.recorded.length+' 条已记连通'+(routes.unresolved?' · '+routes.unresolved+' 条走向待核对'+(routes.coastal?'（未画未解陆路）':''):'')+(routes.inferred.length?' · '+routes.inferred.length+' 条可选推演交通':''):(p.regionalProfile?({river:'沿河街坊 · 河道与桥位为示意',port:'港城陆岸 · 海岸为示意',hill:'山地错落街坊 · 示意',dry:'干旱紧凑街坊 · 示意'}[p.regionalProfile]||'地形、补充空间与通行结构为示意'):'地形、补充空间与通行结构为示意');
- if(m.growthLayout)info.textContent+=' · '+Object.keys(m.growthLayout.pins).length+' 处增量地标锁定';
+ if(m.growthLayout)info.textContent+=' · '+Object.keys(m.growthLayout.pins).length+' 处增量地标锁定'+(m.growthLayout.recipe?' · 地理骨架参数锁定':m.growthLayout.gridCount&&m.kind==='city'?' · 基础街网锁定':'');
  if(m.kind==='city'&&data?.cityVersion===1&&worldRenderer().cityZonePlan){const z=worldRenderer().cityZonePlan(p,data),count=z.zones.filter(v=>v.source!==null).length;if(z.compounds?.length)p={...p,cityPalaceId:z.palace?.id,cityCompoundIds:z.compounds.map(v=>v.id)};info.textContent+=' · '+count+' 处功能街坊推演'+(z.unmatched.length?' · '+z.unmatched.length+' 个地点未匹配街坊':'')+(p.cityGeoUnmatched?' · '+p.cityGeoUnmatched+' 条明确方位待核对':'')+(p.cityHierarchyUnmatched?' · '+p.cityHierarchyUnmatched+' 处空间等级待核对':'')+(p.cityWaterPins?' · '+p.cityWaterPins+' 处手动位置在水面':'')+(p.cityFortification?' · 城墙及城外为示意':'')+(p.cityCoreId?' · 皇城核心保留':'')+(z.palace?' · 宫苑 '+z.palace.courts+' 进示意':p.cityCoreId?' · 宫苑空间不足，保留地标':'')+(z.compounds?.some(v=>v.indices.length>1)?' · '+z.compounds.filter(v=>v.indices.length>1).length+' 处合并街坊院落':'');}
  pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-inferred-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'inferred'):'')+'</g><g class="pm-recorded-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'recorded'):atlasLinks(m,p))+'</g><g class="pm-human-scenery" pointer-events="none" aria-hidden="true">'+heritage+'</g>'+atlasLabels(m,p,regionalData);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
@@ -1966,7 +1995,7 @@ function syncWorldpackUI(){
 }
 
 $('pmGeoMode').onchange=()=>{const m=active();if(m.kind!=='world'||preview||!loaded||savePending||busy||draft){$('pmGeoMode').value=m.geoMode==='off'?'off':'auto';return;}m.geoMode=$('pmGeoMode').value==='off'?'off':'auto';save();render();};
-$('pmCoastMode').onchange=()=>{const m=active();if(m.kind!=='world'||preview||!loaded||savePending||busy||draft){$('pmCoastMode').value=m.coastMode||'auto';return;}m.coastMode=COAST_MODES.includes($('pmCoastMode').value)?$('pmCoastMode').value:'auto';save();render();};
+$('pmCoastMode').onchange=()=>{const m=active();if(m.kind!=='world'||preview||!loaded||savePending||busy||draft){$('pmCoastMode').value=m.coastMode||'auto';return;}m.coastMode=COAST_MODES.includes($('pmCoastMode').value)?$('pmCoastMode').value:'auto';if(m.growthLayout?.recipe)m.growthLayout={...m.growthLayout,recipe:null};growthViews.delete(mapId);save();render();};
 $('pmClimateMode').onchange=()=>{const m=active();if(m.kind!=='world'||preview||!loaded||savePending||busy||draft){$('pmClimateMode').value=climateMode(m);return;}m.climateMode=CLIMATE_MODES.includes($('pmClimateMode').value)?$('pmClimateMode').value:'auto';save();render();};
 if(!preview)switchMap(state.root);if(embedded)parent.postMessage({type:'purrmap:ready'},location.origin);
 // Geography extraction: staged, validated, atomic additions. Existing coordinates never move.

@@ -200,7 +200,8 @@ function makeAtlas(m){
  const edges=[],seen=new Set(),add=(a,b,major=false)=>{if(!a||!b||a===b)return;let k=[a.key,b.key].sort((x,y)=>x-y).join(':');if(seen.has(k))return;seen.add(k);edges.push({a,b,major});};
  const at=(i,j)=>i<0||i>=cols||j<0||j>=rows?null:slots[j*cols+i];
  if(city){
-  if(family===0||family===2){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));add(at(i,j),at(i,j+1),i===Math.floor(cols/2));}}
+  if(family===0){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));add(at(i,j),at(i,j+1),i===Math.floor(cols/2));}}
+  else if(family===2){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));if((i+j)%2===0)add(at(i,j),at(i+1,j+1),true);if(i===0||i===cols-1||i%3===0)add(at(i,j),at(i,j+1),false);}}
   else if(family===1){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const ring=Math.min(i,j,cols-1-i,rows-1-j);if(i+1<cols&&Math.min(i+1,j,cols-2-i,rows-1-j)===ring)add(at(i,j),at(i+1,j),ring===0);if(j+1<rows&&Math.min(i,j+1,cols-1-i,rows-2-j)===ring)add(at(i,j),at(i,j+1),ring===0);if(i===Math.floor(cols/2)||j===Math.floor(rows/2)){add(at(i,j),at(i+1,j),true);add(at(i,j),at(i,j+1),true);}}}
   else if(family===3){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){if(j%2===0||i%2===0)add(at(i,j),at(i+1,j),j===Math.floor(rows/2));if(i%2===0||j%2===0)add(at(i,j),at(i,j+1),i===Math.floor(cols/2));}}
   else if(family===4){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));if(i%2===0||i===cols-1)add(at(i,j),at(i,j+1),false);}}

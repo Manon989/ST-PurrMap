@@ -550,6 +550,20 @@ function waterGeometry(data,W,H){
    for(const p of curve)add(p);
   }
   add(raw.at(-1));
+  // Straight runs on the drainage lattice may still look like canals.
+  // A tiny bounded lowland bend, only within the original grid corridor.
+  const smooth=[points[0]],hf=data.heightfield;
+  const elev=(p)=>hf?hf.values[Math.max(0,Math.min(hf.rows-1,Math.round(p[1]/H*(hf.rows-1))))*hf.cols+Math.max(0,Math.min(hf.cols-1,Math.round(p[0]/W*(hf.cols-1))))]/hf.scale:1;
+  for(let i=1;i<points.length;i++){
+   const u=points[i-1],v=points[i],l=dist(u,v),mid=mix(u,v,.5);
+   if(l>24*span&&Math.max(elev(u),elev(v),elev(mid))<.28&&!sea(...u)&&!sea(...v)){
+    const sign=(hash(u.join(',')+'/'+v.join(','))>>>0)%2?1:-1,offset=Math.min(4*span,l*.065)*sign;
+    const normal=[-(v[1]-u[1])/l,(v[0]-u[0])/l],bend=[];
+    for(let j=1;j<5;j++){const t=j/5,p=mix(u,v,t),d=Math.sin(Math.PI*t)*offset;bend.push([p[0]+normal[0]*d,p[1]+normal[1]*d]);}
+    if(bend.every(p=>p[0]>=0&&p[0]<=W&&p[1]>=0&&p[1]<=H&&!sea(...p)&&elev(p)<.32))smooth.push(...bend);
+   }smooth.push(v);
+  }
+  points.splice(0,points.length,...smooth);
   const lens=[0];for(let i=1;i<points.length;i++)lens.push(lens.at(-1)+dist(points[i-1],points[i]));
   const incoming=ends.get(key(a[0],a[1]))||[],endWidth=Math.max(1.25,Math.min(7.2,r.width*.76))*span;
   const startWidth=incoming.length?Math.min(endWidth,Math.max(1.05*span,Math.sqrt(incoming.reduce((v,w)=>v+(w*.76*span)**2,0))*.88)):Math.max(.65*span,endWidth*.32);
@@ -572,9 +586,16 @@ function paintWaterways(m,p,data){
  };
  // Entire catchment in three passes so tributary banks do not cross the
  // receiving river. Use nonzero winding: shared ribbons stay filled.
- const layer=(extra,fill,cls)=>'<g class="'+cls+'" fill="'+fill+'">'+geom.map(g=>'<path d="'+outline(g,extra)+'"/>').join('')+'</g>';
+ const lakePaths=(data.lakes||[]).map(a=>{
+  const raw=Array.from({length:a.length/2-1},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]);
+  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const corners=raw.map((v,i)=>[lerp(v,raw[(i+raw.length-1)%raw.length],.36),v,lerp(v,raw[(i+1)%raw.length],.36)]);
+  return 'M'+pt(corners[0][0])+corners.map((a,i)=>(i?'L'+pt(a[0]):'')+'Q'+pt(a[1])+' '+pt(a[2])).join('')+'Z';
+ });
+ const layer=(extra,fill,cls)=>'<g class="'+cls+'" fill="'+fill+'">'+lakePaths.map(d=>'<path d="'+d+'" stroke="'+fill+'" stroke-width="'+fmt(2*extra)+'" stroke-linejoin="round"/>').join('')+geom.map(g=>'<path d="'+outline(g,extra)+'"/>').join('')+'</g>';
  let s=layer(1.35*span,'#d1d1ab','pm-river-bank')+layer(.40*span,'#739b92','pm-river-edge')+layer(0,'#a6c7bf','pm-river-water');
  if(q!=='light'){
+  if(lakePaths.length)s+='<g class="pm-lake-ripples" opacity=".65">'+lakePaths.map(d=>'<path d="'+d+'" fill="url(#pm-hatch-water)"/>').join('')+'</g>';
   let ripples='',n=0;const limit=q==='fine'?100:50;
   for(const g of geom){if(g.width<5)continue;for(let i=3;i<g.points.length-3&&n<limit;i+=8){const a=g.points[i],b=g.points[i+1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<.4||g.widths[i]<3*span)continue;
    const length=Math.min(5*span,l*.8);ripples+='M'+pt(a)+'l'+pt([dx/l*length,dy/l*length]);n++;
@@ -697,7 +718,6 @@ function paintTerrain(m,p,data){
    const k=biomeAt(data.climate,W,H,tx,ty);if(k==='sea')continue;s+=ecologicalTree(k,tx,ty,(.23+scale*.004)*(j? .64+local()*.36:1),j?Math.floor(local()*3):data.art?.forest[i]);}
  }
  // Paths are derived from the catchment network; no independently drawn random river.
- for(const a of data.lakes){const d=path(a)+'Z';s+='<path d="'+d+'" fill="#a9c2b7" stroke="#c9cfaa" stroke-width="5" stroke-linejoin="round"/><path d="'+d+'" fill="url(#pm-hatch-water)" stroke="#799b8c" stroke-width="1.2" stroke-linejoin="round"/>';}
  s+=paintWaterways(m,p,data);
  // Keep a geographic boundary treatment for named districts, not an asserted border.
  for(const n of p.nodes.filter(n=>/地区|地區|州城/.test(n.t)).slice(0,16)){const q=atlasBlob(n.x,n.y,42+r()*22,32+r()*18,r,12);s+='<polygon points="'+q.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#a39876" stroke-width="1" stroke-dasharray="4 5"/>';}

@@ -22,3 +22,47 @@ export function historySnapshot(j,p,wanted){
  const e=(j?.items||[]).slice(-20).find(e=>same(e.stamp,wanted)&&e.state?.version===2);
  return e?clone(e.state):null;
 }
+
+// Explicit collections never participate in automatic branch reconciliation.
+export const ARCHIVE_LIMIT=40, ARCHIVE_SIZE=2000000;
+export function snapshotDigest(state){
+ const s=JSON.stringify(state);let a=2166136261,b=0x9e3779b9;
+ for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b^s.charCodeAt(i),2246822519);}
+ return s.length+'-'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+}
+function archiveItems(raw){
+ return Array.isArray(raw?.items)?raw.items.filter(e=>e&&typeof e.id==='string'&&e.state?.version===2&&e.stamp&&Number.isInteger(e.stamp.n)&&typeof e.stamp.h==='string'): [];
+}
+function archiveText(x,max,required=false){
+ if(typeof x!=='string'||x.trim().length>max||required&&!x.trim())throw Error('收藏名称或纪年格式无效');
+ return x.trim();
+}
+export function archiveIndex(raw,p){
+ const items=archiveItems(raw);
+ return {limit:ARCHIVE_LIMIT,used:JSON.stringify(raw||{items:[]}).length,sizeLimit:ARCHIVE_SIZE,items:items.map(e=>{
+  const maps=Object.values(e.state.maps||{}),nodes=maps.flatMap(m=>m.nodes||[]),pos=e.state.position,m=e.state.maps?.[pos?.map],n=m?.nodes?.find(n=>n.id===pos?.node);
+  return {id:e.id,title:e.title,era:e.era,date:e.date,note:e.note,created:e.created,stamp:{...e.stamp},compatible:compatible(e.stamp,p),maps:maps.length,places:nodes.length,roads:maps.reduce((a,m)=>a+(m.roads||[]).length,0),changed:nodes.filter(n=>(n.condition&&n.condition!=='normal')||(n.access&&n.access!=='open')).length,visits:(e.state.history||[]).length,location:n?m.name+' / '+n.n:null};
+ })};
+}
+export function archiveRead(raw,id){
+ const e=archiveItems(raw).find(e=>e.id===id);return e?clone(e):null;
+}
+export function archiveChange(raw,action,payload,j,p,created){
+ const next=clone(raw||{version:1,items:[]});
+ if(next.version!==1||!Array.isArray(next.items)||archiveItems(next).length!==next.items.length)throw Error('收藏档案格式无效，请先备份');
+ if(action==='add'){
+  if(next.items.length>=ARCHIVE_LIMIT)throw Error('收藏数量已满，请先导出并手动移除收藏');
+  const state=historySnapshot(j,p,payload.wanted);
+  if(!state||snapshotDigest(state)!==payload.digest)throw Error('源历史版本已更新或不存在，请重新读取');
+  const title=archiveText(payload.title,80,true),era=archiveText(payload.era,60),date=archiveText(payload.date,100),note=archiveText(payload.note,500);
+  const base='c-'+payload.wanted.n+'-'+snapshotDigest(state);let id=base,i=1;while(next.items.some(e=>e.id===id))id=base+'-'+i++;
+  next.items.push({id,title,era,date,note,created,stamp:{...payload.wanted},state});
+ }else{
+  const e=next.items.find(e=>e.id===payload.archiveId);if(!e)throw Error('收藏不存在');
+  if(action==='remove')next.items=next.items.filter(x=>x!==e);
+  else if(action==='edit'){e.title=archiveText(payload.title,80,true);e.era=archiveText(payload.era,60);e.date=archiveText(payload.date,100);e.note=archiveText(payload.note,500);}
+  else throw Error('未知收藏操作');
+ }
+ if(action!=='remove'&&JSON.stringify(next).length>ARCHIVE_SIZE)throw Error('收藏容量已满，请先导出并手动移除收藏');
+ return next;
+}

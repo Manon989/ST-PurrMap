@@ -166,45 +166,121 @@ function elementPoints(e){
 }
 // Geometry is generated on demand from existing places; no pre-drawn landscape or enclosing frame.
 // Derived decorations are illustrative and do not create places or modify stored coordinates.
-function localScene(m){
- const elements=[],w=m.width||800,h=m.height||600;
- const bound=(x,max)=>Math.round(Math.max(24,Math.min(max-24,x))*10)/10;
- const point=(x,y)=>[bound(x,w),bound(y,h)];
- const seed=(m.seed||m.name)+'/'+m.kind;
- const area=(n,kind,rx,ry,r)=>{
-  const a=r()*Math.PI*2,count=7+Math.floor(r()*4);
-  const points=Array.from({length:count},(_,i)=>{
-   const t=a+i*Math.PI*2/count,k=.72+r()*.28;
-   return point(n.x+Math.cos(t)*rx*k,n.y+Math.sin(t)*ry*k);
-  });
-  elements.push({kind,shape:'polygon',points});
- };
- const clear=(x,y,d,n)=>m.nodes.every(o=>o.id===n.id||Math.hypot(o.x-x,o.y-y)>d);
- if(m.kind==='house')return {version:1,elements};
- for(const n of m.nodes.slice(0,48)){
-  const r=rng(seed+'/'+n.id),type=String(n.t||'')+' '+String(n.n||'');
-  const natural=/山|岭|嶺|峰|谷|丘/.test(type)?'mountain':/湖|海|水域|港口|江河|河流|池塘/.test(type)?'water':/森林|林地|树林|樹林/.test(type)?'forest':/园林|園林|花园|花園|草地/.test(type)?'garden':null;
-  if(natural){area(n,natural,45+r()*57,34+r()*40,r);continue;}
-  if(m.kind==='world'){
-   // Local washes rather than an invented continent-wide mountain belt or river.
-   if(/地区|地區|州城|都城|城镇|城鎮|村落/.test(type))area(n,'land',42+r()*42,36+r()*33,r);
-   continue;
-  }
-  area(n,'land',45+r()*30,40+r()*25,r);
-  // Vary small illustrative building blocks according to each location's seed.
-  const phase=r()*Math.PI*2, count=2+Math.floor(r()*4);
-  for(let j=0;j<count&&elements.length<95;j++){
-   const a=phase+j*Math.PI*2/count+(r()-.5)*.4,dist=42+r()*19;
-   const x=n.x+Math.cos(a)*dist,y=n.y+Math.sin(a)*dist;
-   if(x<35||x>w-35||y<35||y>h-35||!clear(x,y,43,n))continue;
-   if(m.roads.some(([a,b])=>{const p=m.nodes.find(o=>o.id===a),q=m.nodes.find(o=>o.id===b);if(!p||!q)return false;const dx=q.x-p.x,dy=q.y-p.y,t=Math.max(0,Math.min(1,((x-p.x)*dx+(y-p.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-p.x-t*dx,y-p.y-t*dy)<17;}))continue;
-   const bw=12+r()*12,bh=9+r()*9,rot=a+Math.PI/2;
-   const points=[[-bw/2,-bh/2],[bw/2,-bh/2],[bw/2,bh/2],[-bw/2,bh/2]].map(([u,v])=>point(x+u*Math.cos(rot)-v*Math.sin(rot),y+u*Math.sin(rot)+v*Math.cos(rot)));
-   elements.push({kind:'wood',shape:'polygon',points});
+
+// Local settlement and atlas engines. All generated features are illustrative;
+// only the existing node IDs and recorded links are interactive/canonical.
+const atlasFamilies={city:['中轴街坊','环形街市','斜向街网','组团街巷','带状聚落','放射街区'],world:['连绵山原','河谷平原','环状盆地','分水山岭','多域组团','丘陵长廊']};
+function atlasFamily(m){const match=String(m.seed||'').match(/:[cw]([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%6;}
+function makeAtlas(m){
+ const count=m.nodes.length,city=m.kind==='city',family=atlasFamily(m),seed=String(m.seed||m.name),r=rng(seed+'/atlas-layout'),cols=Math.max(3,Math.ceil(Math.sqrt(Math.max(12,count)*1.38))),rows=Math.max(3,Math.ceil(Math.max(12,count)/cols));
+ const W=Math.max(800,Math.ceil(cols*116/100)*100),H=Math.max(600,Math.ceil(rows*108/100)*100),margin=78;
+ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),point=(x,y)=>[Math.round(clamp(x,40,W-40)),Math.round(clamp(y,40,H-40))];
+ const slots=[],sx=(W-2*margin)/(cols-1),sy=(H-2*margin)/(rows-1),phase=r()*Math.PI*2;
+ // A full-canvas coordinate frame and independent layout warps prevent the old
+ // top-left cluster. Changes of topology affect both geometry and placement.
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const u=i/(cols-1),v=j/(rows-1),a=2*u-1,b=2*v-1;
+  let x=margin+i*sx,y=margin+j*sy;
+  if(family===0){x+=Math.sin(b*2.7+phase)*sx*.13;y+=Math.sin(a*2.4)*sy*.08;}
+  else if(family===1){let radius=Math.max(Math.abs(a),Math.abs(b));if(radius){const angle=Math.atan2(b,a);x=W/2+Math.cos(angle)*radius*(W/2-margin);y=H/2+Math.sin(angle)*radius*(H/2-margin);}}
+  else if(family===2){x+=(v-.5)*sx*.65;y+=(u-.5)*sy*.45;}
+  else if(family===3){x+=Math.sign(a)*sx*.22;y+=Math.sign(b)*sy*.20;}
+  else if(family===4){y+=Math.sin(u*Math.PI*1.7+phase)*sy*.34;x+=Math.sin(v*Math.PI)*sx*.16;}
+  else{x+=Math.sin(b*3.1+phase)*sx*.27;y+=Math.sin(a*3.2+phase)*sy*.22;}
+  [x,y]=point(x+(r()-.5)*sx*.10,y+(r()-.5)*sy*.10);slots.push({x,y,i,j,key:j*cols+i});
+ }
+ const available=new Set(slots),byId=new Map(),nodes=[];
+ const minX=Math.min(...m.nodes.map(n=>n.x)),maxX=Math.max(...m.nodes.map(n=>n.x)),minY=Math.min(...m.nodes.map(n=>n.y)),maxY=Math.max(...m.nodes.map(n=>n.y));
+ // Use existing source coordinates as soft constraints. No data coordinates are overwritten.
+ for(const n of [...m.nodes].sort((a,b)=>a.y-b.y||a.x-b.x||a.id.localeCompare(b.id))){
+  const tx=margin+(maxX===minX?.5:(n.x-minX)/(maxX-minX))*(W-2*margin),ty=margin+(maxY===minY?.5:(n.y-minY)/(maxY-minY))*(H-2*margin);
+  let best=null,score=Infinity;for(const p of available){const d=(p.x-tx)**2+(p.y-ty)**2;if(d<score){score=d;best=p;}}
+  if(!best)throw Error('地图位置不足');available.delete(best);const v={...n,x:best.x,y:best.y,slot:best.key};nodes.push(v);byId.set(n.id,v);
+ }
+ const edges=[],seen=new Set(),add=(a,b,major=false)=>{if(!a||!b||a===b)return;let k=[a.key,b.key].sort((x,y)=>x-y).join(':');if(seen.has(k))return;seen.add(k);edges.push({a,b,major});};
+ const at=(i,j)=>i<0||i>=cols||j<0||j>=rows?null:slots[j*cols+i];
+ if(city){
+  if(family===0||family===2){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));add(at(i,j),at(i,j+1),i===Math.floor(cols/2));}}
+  else if(family===1){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const ring=Math.min(i,j,cols-1-i,rows-1-j);if(i+1<cols&&Math.min(i+1,j,cols-2-i,rows-1-j)===ring)add(at(i,j),at(i+1,j),ring===0);if(j+1<rows&&Math.min(i,j+1,cols-1-i,rows-2-j)===ring)add(at(i,j),at(i,j+1),ring===0);if(i===Math.floor(cols/2)||j===Math.floor(rows/2)){add(at(i,j),at(i+1,j),true);add(at(i,j),at(i,j+1),true);}}}
+  else if(family===3){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){if(j%2===0||i%2===0)add(at(i,j),at(i+1,j),j===Math.floor(rows/2));if(i%2===0||j%2===0)add(at(i,j),at(i,j+1),i===Math.floor(cols/2));}}
+  else if(family===4){for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){add(at(i,j),at(i+1,j),j===Math.floor(rows/2));if(i%2===0||i===cols-1)add(at(i,j),at(i,j+1),false);}}
+  else {const hub=at(Math.floor(cols/2),Math.floor(rows/2));for(const p of slots){if(p===hub)continue;const di=Math.sign(hub.i-p.i),dj=Math.sign(hub.j-p.j);add(p,at(p.i+di,p.j+dj),p.i===hub.i||p.j===hub.j);if((p.i+p.j)%2===0)add(p,at(p.i+1,p.j),false);}}
+ }
+ return {W,H,cols,rows,slots,nodes,byId,edges,family,phase};
+}
+const atlasCache=new Map();
+function atlasPlan(m){const k=JSON.stringify([m.kind,m.seed,m.name,m.nodes.map(n=>[n.id,n.n,n.t,n.x,n.y])]);if(atlasCache.has(k))return atlasCache.get(k);const p=makeAtlas(m);if(atlasCache.size>=6)atlasCache.delete(atlasCache.keys().next().value);atlasCache.set(k,p);return p;}
+function atlasCurve(a,b,bend=0){const dx=b.x-a.x,dy=b.y-a.y;return 'M'+a.x+' '+a.y+' Q'+((a.x+b.x)/2-dy*bend)+' '+((a.y+b.y)/2+dx*bend)+' '+b.x+' '+b.y;}
+function atlasPolygon(pts,fill,stroke,sw=1){return '<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';}
+function atlasBlob(cx,cy,rx,ry,r,n=16){const phase=r()*6.283;return Array.from({length:n},(_,i)=>{const a=phase+i*6.283/n,k=.78+r()*.27;return [Math.round(cx+Math.cos(a)*rx*k),Math.round(cy+Math.sin(a)*ry*k)]});}
+function atlasLabels(m,p){
+ const size=Math.max(.55,Math.min(.87,1.1-p.nodes.length*.008));
+ return p.nodes.map(n=>{const current=n.id===m.current,sel=n.id===selected,fs=Math.max(12,Math.min(18,22-Array.from(n.n).length*.62)),tw=Math.max(24,Array.from(n.n).length*fs+12);
+ return '<g class="mapnode" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(n.n)+'" transform="translate('+n.x+' '+n.y+') scale('+size+')"><rect x="-34" y="-37" width="68" height="77" fill="transparent"/>'+(current||sel?'<ellipse rx="30" ry="24" fill="#f7ebce" stroke="'+(current?'#a05648':'#718268')+'" stroke-width="2"/>':'')+mapSymbol(n)+'<rect x="'+(-tw/2)+'" y="19" width="'+tw+'" height="'+(fs+7)+'" rx="3" fill="#f4ead1" stroke="'+(current?'#a05648':'#ac9c7a')+'" stroke-width=".7"/><text x="0" y="'+(fs+20)+'" text-anchor="middle" font-size="'+fs+'" fill="#4c4938">'+esc(n.n)+'</text>'+(current?'<circle cx="23" cy="-20" r="7" fill="#a05648" stroke="#f9f0d9" stroke-width="2"/>':'')+'</g>';}).join('');
+}
+function atlasLinks(m,p){return m.roads.map(([a,b])=>{const A=p.byId.get(a),B=p.byId.get(b);if(!A||!B)return '';const d=atlasCurve(A,B,m.kind==='world'?.12:0);return line(d,'#f6ead0',5)+line(d,'#956e46',2,'5 4');}).join('');}
+function paintCity(m,p){
+ const {W,H,slots,edges,family}=p,r=rng((m.seed||m.name)+'/city-art'),seed=m.seed||m.name;
+ let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
+ const land=atlasBlob(W/2,H/2,W*.49,H*.48,r,28);
+ s+=atlasPolygon(land,'#e1dfc5','#a49c7c',1)+inkOutline(land,seed+'/city-outline','#918a6d',1.2);
+ // Every ordinary lane is illustrative. The confirmed routes are drawn separately.
+ const wet=m.nodes.some(n=>/水域|港口|河流|湖泊|水乡|水鄉|码头|碼頭/.test(n.t+' '+n.n));
+ if(wet){const pts=Array.from({length:13},(_,i)=>[Math.round(W*(.18+.06*Math.sin(i*.66+p.phase))),Math.round(H*i/12)]),d='M'+pts.map(q=>q.join(' ')).join('L');s+=line(d,'#819c92',30)+line(d,'#acc6b9',24)+line(d,'#d8e1c9',1.4);}
+ // Plot blocks along the road network, not around isolated location labels.
+ const plots=[],nodeNear=(x,y)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<33);
+ const distance=(x,y,A,B)=>{const dx=B.x-A.x,dy=B.y-A.y,t=Math.max(0,Math.min(1,((x-A.x)*dx+(y-A.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-A.x-dx*t,y-A.y-dy*t);};
+ for(const e of edges){
+  const A=e.a,B=e.b,dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy);if(len<40)continue;
+  const ux=dx/len,uy=dy/len,angle=Math.atan2(dy,dx)*180/Math.PI;
+  for(let q=19;q<len-14;q+=18+r()*9)for(const sign of [-1,1]){
+   const off=(e.major?19:15)+r()*8,x=A.x+ux*q-uy*off*sign,y=A.y+uy*q+ux*off*sign;
+   if(plots.length>=420||x<35||y<35||x>W-35||y>H-35||nodeNear(x,y)||plots.some(o=>Math.hypot(o.x-x,o.y-y)<17)||edges.some(o=>o!==e&&distance(x,y,o.a,o.b)<10))continue;
+   if(wet&&Math.abs(x-W*(.18+.06*Math.sin(y/H*12*.66+p.phase)))<23)continue;
+   plots.push({x,y,angle,w:10+r()*10,h:8+r()*7,green:r()<.13});
   }
  }
- return {version:1,elements:elements.slice(0,100)};
+ for(const e of edges){const d=atlasCurve(e.a,e.b,0);s+=line(d,'#ad9b79',e.major?15:9)+line(d,'#f3e9d0',e.major?11:6);}
+ for(const q of plots){if(q.green){s+=tree(q.x,q.y,.42+r()*.17);continue;}const {x,y,w,h,angle}=q;
+ s+='<g transform="translate('+x+' '+y+') rotate('+angle+')"><rect x="'+(-w/2+1)+'" y="'+(-h/2+2)+'" width="'+w+'" height="'+h+'" fill="#958365" opacity=".25"/><rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="'+(r()<.27?'#a0a88b':'#c1ad89')+'" stroke="#807458" stroke-width=".8"/><path d="M'+(-w/2)+' 0H'+w/2+'M'+(-w/2)+' '+(-h/2)+'L0 0L'+w/2+' '+(-h/2)+'" fill="none" stroke="#eee1bf" stroke-width=".7"/></g>';
+ }
+ for(const n of p.nodes){if(/园林|園林|花园|花園/.test(n.n+' '+n.t)){for(let j=0;j<4;j++){let a=j*1.57+.5;s+=tree(n.x+Math.cos(a)*27,n.y+Math.sin(a)*22,.6);}}}
+ return s+atlasLinks(m,p)+atlasLabels(m,p);
 }
+function paintWorld(m,p){
+ const {W,H,family,phase}=p,r=rng((m.seed||m.name)+'/world-art'),seed=m.seed||m.name;
+ let s='<rect width="'+W+'" height="'+H+'" fill="url(#paper)"/>';
+ const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
+ // Continuous regional relief is generated from seed-driven ridges, basins and
+ // grouped terrain. Coastline/water is illustrative and only used with water clues.
+ const water=m.nodes.some(n=>/水域|港口|海岸|海岛|海島|江河|河流|湖泊/.test(n.n+' '+n.t));
+ const ridges=[],regions=[];
+ if(family===0){for(let i=0;i<3;i++)ridges.push([W*(.17+.32*i),H*(.22+r()*.55),W*.18,H*.20]);}
+ else if(family===1){ridges.push([W*.23,H*.28,W*.25,H*.22],[W*.75,H*.73,W*.23,H*.22]);}
+ else if(family===2){for(let i=0;i<6;i++){let a=i*6.283/6+phase;ridges.push([W/2+Math.cos(a)*W*.33,H/2+Math.sin(a)*H*.33,W*.15,H*.15]);}}
+ else if(family===3){for(let i=0;i<4;i++)ridges.push([W*(.25+.15*i),H*(.16+.22*i),W*.19,H*.20]);}
+ else if(family===4){for(let i=0;i<5;i++)ridges.push([W*(.13+r()*.74),H*(.15+r()*.70),W*.13,H*.16]);}
+ else{for(let i=0;i<4;i++)ridges.push([W*(.17+.22*i),H*(.45+.21*Math.sin(i*1.4+phase)),W*.19,H*.16]);}
+ for(const n of p.nodes)if(/山地|山脉|山脈/.test(n.t+' '+n.n))ridges.push([n.x,n.y,64,50]);
+ const land=atlasBlob(W/2,H/2,W*.48,H*.46,r,36);s+=atlasPolygon(land,'#e4dfc5','#a7a286',.8);
+ for(let i=0;i<Math.min(ridges.length,18);i++){const [cx,cy,rx,ry]=ridges[i],pts=atlasBlob(cx,cy,rx,ry,r,18);s+=atlasPolygon(pts,'#c8cfb0','#98a084',.7);
+  const clip='pm-ridge-'+i;s+='<defs><clipPath id="'+clip+'"><polygon points="'+pts.map(q=>q.join(',')).join(' ')+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
+  for(let j=0;j<Math.min(27,Math.floor(rx*ry/420));j++){const x=cx+(r()-.5)*rx*2,y=cy+(r()-.5)*ry*2;if(!near(x,y,28))s+=mountainMark(x,y,.46+r()*.60,r);}
+  s+='</g>';
+ }
+ if(water){
+  const pts=Array.from({length:15},(_,i)=>{let t=i/14;return family===1||family===5?[W*t,H*(.40+.15*Math.sin(t*5+phase))]:[W*(.46+.17*Math.sin(t*6+phase)),H*t];});
+  const d='M'+pts.map(q=>q.map(v=>Math.round(v)).join(' ')).join('L');s+=line(d,'#769a8d',13)+line(d,'#adc4b3',9)+line(d,'#dbe4ca',1);
+  for(const n of p.nodes.filter(n=>/水域|湖泊|湖|海/.test(n.t+' '+n.n)).slice(0,8)){const q=atlasBlob(n.x,n.y,50+r()*20,28+r()*16,r,16);s+=atlasPolygon(q,'#a4bfb5','#75998e',1);}
+ }
+ for(let i=0;i<18;i++){let x=50+r()*(W-100),y=55+r()*(H-110);if(near(x,y,50)||ridges.some(([a,b,rx,ry])=>((x-a)/rx)**2+((y-b)/ry)**2<.7))continue;
+  for(let j=0;j<5;j++){const xx=x+(r()-.5)*45,yy=y+(r()-.5)*34;if(!near(xx,yy,32))s+=tree(xx,yy,.45+r()*.25);}
+ }
+ // Light engraved regional boundaries, distinct from recorded travel roads.
+ for(const n of p.nodes.filter(n=>/地区|地區|州城/.test(n.t)).slice(0,16)){const q=atlasBlob(n.x,n.y,42+r()*22,32+r()*18,r,12);s+='<polygon points="'+q.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#a39876" stroke-width="1" stroke-dasharray="4 5"/>';}
+ return s+atlasLinks(m,p)+atlasLabels(m,p);
+}
+
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}
 function buildHousePlan(m){
@@ -287,7 +363,7 @@ function housePlan(m){
  if(houseCache.has(key))return houseCache.get(key);
  const p=buildHousePlan(m);if(houseCache.size>=6)houseCache.delete(houseCache.keys().next().value);houseCache.set(key,p);return p;
 }
-function displayPosition(m,n){return m.kind==='house'?(housePlan(m).byId.get(n.id)||n):n}
+function displayPosition(m,n){return (m.kind==='house'?housePlan(m):atlasPlan(m)).byId.get(n.id)||n}
 
 function houseDetails(b,k,seed){
  const r=rng(seed+'/'+b.key+'/furnish'),x=b.x,y=b.y,w=b.w,h=b.h;
@@ -402,48 +478,8 @@ function paintHouse(m){
  return s;
 }
 
-function renderScene(m){
- if(m.kind==='house')return paintHouse(m);
- const width=m.width||800,height=m.height||600,seed=m.seed||m.name;
- const colors={land:'#e7dfc4',grass:'#d2dbb8',garden:'#d0d9b9',forest:'#b7c3a1',water:'#9fbdb8',mountain:'#a0ac8c',wood:'#d8c39f',stone:'#d4d0bb',sand:'#e4d3a8',wall:'#71634d',path:'#d5c4a0',boundary:'#96866a'};
- const ink={water:'#668c86',mountain:'#6e8264',grass:'#859473',garden:'#859473',forest:'#74876b',wall:'#63543f',path:'#a18c6c',boundary:'#8d7c5e'};
- let s=`<rect width="${width}" height="${height}" fill="url(#paper)"/>`;
- const priority=e=>e.shape==='path'?2:1;
- const ordered=(m.scene||localScene(m)).elements.map((e,i)=>({e,i})).sort((a,b)=>priority(a.e)-priority(b.e)||a.i-b.i);
- for(const {e,i} of ordered){const pts=elementPoints(e),rseed=seed+'/element/'+i,color=colors[e.kind],stroke=ink[e.kind]||'#8e8065';
-  if(e.shape==='path'){let d='M'+pts.map(p=>p.join(' ')).join('L');const w=e.width||8;
-   if(e.kind==='water'||e.kind==='path'){s+=line(d,stroke,w+3)+line(d,color,w)+line(d,e.kind==='water'?'#d4e0cc':'#eee3c9',Math.max(1,w*.22));}
-   else s+=inkOutline(pts,rseed,stroke,w,false);
-  }else{
-   const p=pts.map(a=>a.join(',')).join(' '),fill=e.kind==='wood'?'url(#wood)':e.kind==='stone'?'url(#tile)':color;
-   s+=`<polygon points="${p}" fill="${fill}" fill-opacity=".92"/>`+inkOutline(pts,rseed,stroke,e.kind==='wall'?4:1.5);
-   if(['forest','mountain','water','garden','grass'].includes(e.kind))s+=`<polygon points="${p}" fill="url(#pm-hatch-${e.kind==='water'?'water':'land'})" opacity=".4"/>`;
-   // Clipped illustrations follow the AI-provided area instead of fixed background coordinates.
-   if(e.kind==='mountain'||e.kind==='forest'||e.kind==='garden'){
-    const x0=Math.min(...pts.map(p=>p[0])),x1=Math.max(...pts.map(p=>p[0])),y0=Math.min(...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));
-    const r=rng(rseed+'/marks'),cid='pm-area-'+i;let marks='';
-    for(let j=0;j<Math.min(24,Math.max(2,Math.floor((x1-x0)*(y1-y0)/6500)));j++){const x=x0+r()*(x1-x0),y=y0+r()*(y1-y0);if(!m.nodes.some(n=>Math.hypot(x-n.x,y-n.y)<45))marks+=e.kind==='mountain'?mountainMark(x,y,.6+r()*.7,r):tree(x,y,.4+r()*.5);}
-    s+=`<defs><clipPath id="${cid}"><polygon points="${p}"/></clipPath></defs><g clip-path="url(#${cid})">${marks}</g>`;
-   }
-  }
- }
- s+=roads(m);
- if(m.kind!=='house'){
-  for(const n of m.nodes){if(!n.outline)continue;const pts=n.outline.map(p=>[n.x+p[0]*n.w/2,n.y+p[1]*n.h/2]);s+=`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="#d5d9bd" fill-opacity=".46"/>`+inkOutline(pts,seed+n.id,'#879276',1.3);}
-  return s+nodes(m);
- }
- for(const n of m.nodes){
-  const k=roomStyle(n),g=k==='garden',pass=k==='passage',cur=n.id===m.current,sel=n.id===selected;
-  const pts=(n.outline||[[-1,-1],[1,-1],[1,1],[-1,1]]).map(p=>[n.x+p[0]*n.w/2,n.y+p[1]*n.h/2]),p=pts.map(q=>q.join(',')).join(' ');
-  const fill=n.material==='grass'||g?'#ced9b7':n.material==='stone'||pass?'url(#tile)':n.material==='sand'?'#e2d1a8':'url(#wood)';
-  const cid='pm-room-'+n.id;
-  s+=`<g class="room mapnode" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.n)}"><polygon points="${p}" fill="${fill}"/>`+inkOutline(pts,seed+n.id,cur?'#a05648':sel?'#71866b':'#695a43',g||pass?2.3:4)+`<defs><clipPath id="${cid}"><polygon points="${p}"/></clipPath></defs><g clip-path="url(#${cid})">${roomDecor(n,k)}</g>`;
-  const fs=Math.max(11,Math.min(22,(n.w-12)/Math.max(3,Array.from(n.n||'').length)));
-  s+=`<text class="roomlabel" x="${n.x}" y="${n.y+5}" text-anchor="middle" font-size="${fs}">${esc(n.n)}</text>${cur?`<circle cx="${n.x+Math.min(26,n.w/4)}" cy="${n.y-22}" r="7" fill="#a05648" stroke="#f5e8ce" stroke-width="2"/>`:''}</g>`;
- }
- return s;
-}
-function render(){syncPosition();let m=active();mode=m.kind;W=m.kind==='house'?housePlan(m).W:m.width||800;H=m.kind==='house'?housePlan(m).H:m.height||600;clamp();svg.innerHTML=defs+`<g id="art">${renderScene(m)}${border()}</g>`;$('crumb').textContent=m.name;document.querySelectorAll('[data-map]').forEach(b=>{b.classList.toggle('active',b.dataset.map===mode);b.setAttribute('aria-pressed',b.dataset.map===mode)});apply();detail();renderTrail();if(quickReady)refreshQuick()}
+function renderScene(m){if(m.kind==='house')return paintHouse(m);const p=atlasPlan(m);if(!p.nodes.length)return '<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';return m.kind==='city'?paintCity(m,p):paintWorld(m,p);}
+function render(){syncPosition();let m=active();mode=m.kind;const plan=m.kind==='house'?housePlan(m):atlasPlan(m);W=plan.W;H=plan.H;clamp();svg.innerHTML=defs+`<g id="art">${renderScene(m)}${border()}</g>`;$('crumb').textContent=m.name;document.querySelectorAll('[data-map]').forEach(b=>{b.classList.toggle('active',b.dataset.map===mode);b.setAttribute('aria-pressed',b.dataset.map===mode)});apply();detail();renderTrail();if(quickReady)refreshQuick()}
 function detail(){let m=active(),n=m.nodes.find(n=>n.id===selected);if(preview){$('info').textContent=n?n.n+(n.d?' · '+n.d:''):m.name;return;}$('info').innerHTML=n?`<small>${n.id===m.current?'当前所在 · ':''}${esc(typeLabel(n.t))}</small><h2>${esc(n.n)}</h2><p>${esc(n.d)||'尚无地志'}</p>${n.next?'<button id="enter">展开下级舆图 →</button>':''}<button id="setpos">设为人物所在</button><button id="move">调整相对位置</button><button id="remove">移除地点</button>${m.parent?'<button id="back">← 返回上级</button>':''}`:`<small>尚未选取地点</small><h2>${esc(m.name)}</h2><p>可新增地点，或汇入既有地图。宅院的补充房间、门廊及几何布局为本地示意，不新增剧情地点。</p>${m.parent?'<button id="back">← 返回上级</button>':''}`;$('enter')?.addEventListener('click',()=>switchMap(n.next));$('back')?.addEventListener('click',()=>switchMap(m.parent));$('setpos')?.addEventListener('click',setPosition);$('remove')?.addEventListener('click',()=>{if(n.next){note('有下级地图的地点不能直接移除');return}if(!confirm('移除此地点？'))return;m.nodes=m.nodes.filter(x=>x.id!==n.id);m.roads=m.roads.filter(r=>!r.includes(n.id));if(state.position?.map===mapId&&state.position.node===n.id)state.position=null;state.history=state.history.filter(h=>h.map!==mapId||h.node!==n.id);selected=m.nodes[0]?.id||null;save();render()});$('move')?.addEventListener('click',()=>{const v=prompt('输入新座标 x, y（例如 300,200）',`${Math.round(n.x)},${Math.round(n.y)}`);if(v===null)return;const a=v.split(/[,，]/).map(Number);if(a.length!==2||a.some(x=>!Number.isFinite(x))||a[0]<90||a[1]<90||a[0]>4600||a[1]>3400){note('座标无效');return}n.x=a[0];n.y=a[1];resizeMap(m,n);save();render()});for(const id of ['edit','child','link'])$(id).disabled=!n;}
 function switchMap(m){if(!state.maps[m])return;mapId=m;syncPosition();selected=active().current||active().nodes[0]?.id||null;zoom=1;tx=ty=0;render()}
 function selectKind(kind){let m=active();if(m.kind===kind)return;let id=mapId;while(id){if(state.maps[id].kind===kind){switchMap(id);return}id=state.maps[id].parent;}let child=m.nodes.find(n=>n.id===selected)?.next;if(child&&state.maps[child].kind===kind){switchMap(child);return}let choices=Object.entries(state.maps).filter(([id,m])=>m.kind===kind);if(choices.length===1){switchMap(choices[0][0]);return}if(choices.length){let name=prompt('选择地图（输入完整名称）：\n'+choices.map(([id,m])=>m.name).join('\n'));let found=choices.find(([id,m])=>m.name===name);if(found)switchMap(found[0]);return}note('请先在选中地点建立下级地图。')}
@@ -554,7 +590,7 @@ function openAiSettings(){const d=$('aiSettings');d.open=true;d.scrollIntoView({
 function hasDemo(){const root=state.maps[state.root];return !!root&&root.nodes.some(n=>n.id==='capital')&&root.nodes.some(n=>n.id==='qing')&&root.nodes.some(n=>n.id==='river');}
 function refreshQuick(){
  const demo=hasDemo();$('quickGuide').classList.toggle('demo-warning',demo);
- $('quickGuide').textContent=demo?'当前包含试绘示例。如果想绘制自己的剧情地图，请先新建空白地图。':'生成地点后自动本地构筑；重绘不调用 API。宅院补充空间与开门均为示意。';
+ $('quickGuide').textContent=demo?'当前包含试绘示例。如果想绘制自己的剧情地图，请先新建空白地图。':'生成地点后自动本地构筑；重绘不调用 API。地貌、街巷、补充房间为示意。';
  const disabled=busy||savePending||!loaded;$('aiTest').disabled=disabled;$('quickRedraw').disabled=disabled||!active().nodes.length||!!draft;
  $('quickGenerate').disabled=disabled;$('quickUpdate').disabled=disabled||!state.maps[state.root]?.nodes.length;
  $('quickBlank').disabled=disabled;
@@ -573,8 +609,8 @@ async function quickRun(incremental){
 function redrawCurrent(){
  if(busy||draft||!loaded||savePending||!active().nodes.length)return;
  if(!confirm('本地重新构筑当前地图，保留地点、道路、人物定位与行迹，不消耗 API。继续？'))return;
- const m=active();m.seed=m.kind==='house'?uid()+':h'+((houseFamily(m)+1+Math.floor(rng(uid())()*5))%houseFamilies.length):uid();delete m.scene;save();switchMap(mapId);
- aiNote('已本地重绘'+(m.kind==='house'?' · '+houseFamilies[houseFamily(m)]:'')+'，地点与行迹保留；补充空间为示意。');
+ const m=active();m.seed=uid()+':'+(m.kind==='house'?'h':m.kind==='city'?'c':'w')+(((m.kind==='house'?houseFamily(m):atlasFamily(m))+1+Math.floor(rng(uid())()*5))%6);delete m.scene;save();switchMap(mapId);
+ aiNote('已本地重绘'+(' · '+(m.kind==='house'?houseFamilies[houseFamily(m)]:atlasFamilies[m.kind][atlasFamily(m)]))+'，地点与行迹保留；补充空间为示意。');
 }
 $('quickRedraw').onclick=redrawCurrent;
 $('quickGenerate').onclick=()=>quickRun(false);

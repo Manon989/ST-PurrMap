@@ -1028,16 +1028,59 @@ function housePlan(m){
 function displayPosition(m,n){const p=enginePlan(m),data=embedded&&!preview&&backendEnabled?backendResults.get(p)?.data:null;return effectivePlan(m,p,data).byId.get(n.id)||n;}
 
 function houseDetails(b,k,seed){return worldRenderer().houseDetails(b,k,seed);}
-function houseWindows(b,p){let s='';if(b.role!=='room'||b.w<40||b.h<40)return s;
-  const sides=[[b.x+b.w/2,b.y,false],[b.x+b.w/2,b.y+b.h,false],[b.x,b.y+b.h/2,true],[b.x+b.w,b.y+b.h/2,true]];
-  for(const [x,y,v] of sides){
-   const blocked=p.rooms.some(o=>o!==b&&(v?(Math.abs(o.x-x)<.001||Math.abs(o.x+o.w-x)<.001)&&y>=o.y-5&&y<=o.y+o.h+5:(Math.abs(o.y-y)<.001||Math.abs(o.y+o.h-y)<.001)&&x>=o.x-5&&x<=o.x+o.w+5));
-   if(blocked||p.doors.some(d=>Math.hypot(d.x-x,d.y-y)<26))continue;
-   const len=Math.min(28,(v?b.h:b.w)*.36),d=v?'M'+x+' '+(y-len/2)+'v'+len:'M'+(x-len/2)+' '+y+'h'+len;
-   s+=line(d,'#f1e7cc',5)+line(d,'#9c9478',1.1);
-   for(let j=-1;j<=1;j++){const q=j*len/3;s+=line(v?'M'+(x-3)+' '+(y+q)+'h6':'M'+(x+q)+' '+(y-3)+'v6','#8c8065',.9);}
+/* Shared architectural components, independent of the painting pack.
+   Split coincident room edges at all junctions, then cut real openings.
+   No inferred window or threshold is persisted as a story location. */
+function houseComponents(p){
+ const f=v=>Math.round(v*10000)/10000,lines=new Map(),walls=[],openings=[],windows=[],columns=[];
+ const edge=(b,v,c,l,h)=>{c=f(c);l=f(l);h=f(h);if(h-l<.0001)return;const key=(v?'V':'H')+c;if(!lines.has(key))lines.set(key,{v,c,edges:[],doors:[]});lines.get(key).edges.push({b,l,h});};
+ for(const b of p.rooms){edge(b,true,b.x,b.y,b.y+b.h);edge(b,true,b.x+b.w,b.y,b.y+b.h);edge(b,false,b.y,b.x,b.x+b.w);edge(b,false,b.y+b.h,b.x,b.x+b.w);}
+ for(const d of p.doors){const c=f(d.v?d.x:d.y),key=(d.v?'V':'H')+c,g=lines.get(key);if(!g)continue;const mid=d.v?d.y:d.x,len=Math.min(24,d.len*.62);g.doors.push({d,l:f(mid-len/2),h:f(mid+len/2)});}
+ const passage=b=>b.role==='corridor'||b.role==='gate';
+ for(const g of lines.values()){
+  const {v,c}=g,marks=[...new Set([...g.edges.flatMap(e=>[e.l,e.h]),...g.doors.flatMap(e=>[e.l,e.h])])].sort((a,b)=>a-b);
+  const intervals=[];
+  for(let i=0;i+1<marks.length;i++){const l=marks[i],h=marks[i+1],mid=(l+h)/2;if(h-l<.0001)continue;const owners=g.edges.filter(e=>mid>e.l&&mid<e.h).map(e=>e.b);if(!owners.length)continue;
+   const door=g.doors.find(e=>mid>e.l&&mid<e.h&&owners.some(b=>b.key===e.d.a)&&(!e.d.b||owners.some(b=>b.key===e.d.b)));
+   const kind=owners.length===1?(owners[0].role==='court'?'court-edge':'exterior'):owners.some(b=>b.role==='court')&&owners.some(passage)?'colonnade':owners.every(passage)?'partition-open':'interior';
+   intervals.push({v,c,l,h,kind,owners:owners.map(b=>b.key),door:door?.d||null,room:owners.find(b=>b.role==='room')||null,windowable:!door&&owners.some(b=>b.role==='room')&&(owners.length===1||owners.some(b=>b.role==='court'))});
   }
- return s;
+  for(const e of intervals){
+   if(e.door){openings.push(e);continue;}
+   if(e.kind==='partition-open'){continue;} // adjoining circulation regions share a continuous floor
+   if(e.kind==='colonnade'){
+    // Open edge between courtyard and covered gallery; columns are
+    // centered on the shared boundary, not in the doorway or room.
+    const count=Math.min(7,Math.floor((e.h-e.l)/26));
+    for(let j=0;j<count;j++){const at=e.l+(j+.5)*(e.h-e.l)/count;columns.push({v,c,at,r:Math.min(2.3,(e.h-e.l)/12)});}
+    continue;
+   }
+   if(e.windowable&&e.h-e.l>=42){
+    const mid=(e.l+e.h)/2,len=Math.min(30,(e.h-e.l)*.43),lo=mid-len/2,hi=mid+len/2;
+    walls.push({...e,h:lo},{...e,l:hi});windows.push({...e,l:lo,h:hi,roomKey:e.room.key});
+   }else walls.push(e);
+  }
+ }
+ return {walls,openings,windows,columns};
+}
+function houseComponentArt(p){
+ const plan=houseComponents(p),palette=worldRenderer().houseStructure?.()||{exterior:'#756b57',interior:'#8b7b63',court:'#a2a78a',window:'#92a9a2',frame:'#87785f',column:'#a48b66'},f=v=>Math.round(v*1000)/1000;
+ const path=(v,c,l,h)=>v?'M'+f(c)+' '+f(l)+'V'+f(h):'M'+f(l)+' '+f(c)+'H'+f(h);
+ let art='<g class="pm-house-structure" pointer-events="none">';
+ for(const w of plan.walls){const thick=w.kind==='exterior'?5.2:w.kind==='court-edge'?1.3:2.7,col=w.kind==='exterior'?palette.exterior:w.kind==='court-edge'?palette.court:palette.interior;art+='<g class="pm-house-wall pm-house-wall-'+w.kind+'">'+line(path(w.v,w.c,w.l,w.h),col,thick)+'</g>';}
+ for(const w of plan.windows){
+  const len=w.h-w.l,thick=w.kind==='exterior'?5.2:2.7,d=path(w.v,w.c,w.l,w.h);
+  art+='<g class="pm-house-window">'+line(d,palette.frame,thick)+line(d,palette.window,Math.max(1,thick-1.8));
+  for(const a of [w.l,w.l+len/2,w.h])art+=line(w.v?'M'+f(w.c-thick/2)+' '+f(a)+'h'+thick:'M'+f(a)+' '+f(w.c-thick/2)+'v'+thick,palette.frame,.9);
+  art+='</g>';
+ }
+ for(const a of plan.columns){const x=a.v?a.c:a.at,y=a.v?a.at:a.c;art+='<g class="pm-house-column"><circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(a.r)+'" fill="'+palette.column+'" stroke="'+palette.frame+'" stroke-width=".65"/></g>';}
+ for(const d of p.doors){const l=Math.min(24,d.len*.62);if(l<.001)continue;
+  // Door art is cosmetic, the opening itself is a genuine cut in the wall.
+  const hook=worldRenderer().houseDoor?.(d,l);
+  art+='<g class="pm-house-threshold">'+(hook===undefined?'':hook)+'</g>';
+ }
+ return art+'</g>';
 }
 function paintHouse(m,p=housePlan(m)){
  const seed=m.seed||m.name,dense=p.rooms.length>(artQuality==='light'?12:artQuality==='fine'?64:48);
@@ -1059,7 +1102,7 @@ function paintHouse(m,p=housePlan(m)){
   else {s+='<g class="pm-room-simple">';if(court){if(w>30&&h>30)s+=tree(cx,cy,Math.min(.8,w/70,h/70));}
   else if(!pass&&w>27&&h>23){const fw=Math.min(w*.35,32),fh=Math.min(h*.23,18);s+='<rect x="'+(x+w*.13)+'" y="'+(y+h*.16)+'" width="'+fw+'" height="'+fh+'" rx="1" fill="#b49b79" stroke="#857252" stroke-width=".7"/><path d="M'+(x+w*.13)+' '+(y+h*.16+fh/2)+'h'+fw+'" fill="none" stroke="#e4d4b4" stroke-width=".7"/>';}
   s+='</g>';if(n)s+='<g class="pm-room-detail"></g>';}
-  s+='</g></g><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+stroke+'" stroke-width="'+(court?1.6:pass?1.8:2.6)+'" stroke-linejoin="round"/>';
+  s+='</g></g>';
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
     s+='<rect class="pm-room-highlight" x="'+(x+2)+'" y="'+(y+2)+'" width="'+Math.max(0,w-4)+'" height="'+Math.max(0,h-4)+'" fill="none" stroke="#74866a" stroke-width="2.5"/><g class="pm-label" data-lw="'+tw+'" data-lh="'+(fs+5)+'" data-lx="'+cx+'" data-ly="'+(ly-fs*.86)+'"><rect class="pm-node-label" x="'+(cx-tw/2)+'" y="'+(ly-fs*.86)+'" width="'+tw+'" height="'+(fs+5)+'" rx="3" fill="#f8efda" stroke="#c5b493" stroke-width=".7"/><text class="roomlabel" x="'+cx+'" y="'+ly+'" text-anchor="middle" font-size="'+fs+'">'+esc(n.n)+'</text></g>';
     s+='<circle class="pm-current-dot" cx="'+(x+w-10)+'" cy="'+(y+10)+'" r="6" fill="#a05648" stroke="#f8f0dc" stroke-width="2"/>';
@@ -1067,8 +1110,8 @@ function paintHouse(m,p=housePlan(m)){
 
   s+='</g>';
  }
- // Exterior windows for ordinary maps; dense maps populate active windows separately.
- if(!dense){s+='<g class="pm-scenery">';for(const b of p.rooms)s+=houseWindows(b,p);s+='</g>';}
+ // Structural walls and openings are always visible, even in dense mode.
+ s+=houseComponentArt(p);
  // Highlight only recorded connections along the generated circulation graph.
  const edges=new Map(p.rooms.map(b=>[b.key,[]])),byKey=new Map(p.rooms.map(b=>[b.key,b]));
  for(const d of p.doors)if(d.b){edges.get(d.a).push([d.b,d]);edges.get(d.b).push([d.a,d]);}
@@ -1082,11 +1125,7 @@ function paintHouse(m,p=housePlan(m)){
   pts.push([from.x+from.w/2,from.y+from.h/2]);pts.reverse();
   s+='<g pointer-events="none" opacity=".36">'+line('M'+pts.map(q=>q.join(' ')).join('L'),'#947d58',1.3,'4 5')+'</g>';
  }
- s+='</g>'; // Shared-wall openings are computed from geometry, not a hardcoded road overlay.
- for(const d of p.doors){const l=Math.min(19,d.len*.55),a=d.v?'M'+d.x+' '+(d.y-l/2)+'v'+l:'M'+(d.x-l/2)+' '+d.y+'h'+l;
-  s+=line(a,'#f4e9cd',5);const doorArt=worldRenderer().houseDoor?.(d,l);s+=doorArt===undefined?line(d.v?'M'+d.x+' '+(d.y-l/2)+'h'+l:'M'+(d.x-l/2)+' '+d.y+'v'+l,'#9d8967',1.1):doorArt;
- }
- if(dense)s+='<g id="pm-active-windows" class="pm-scenery" pointer-events="none"></g>';
+ s+='</g>';
  return s;
 }
 
@@ -1218,7 +1257,6 @@ function updateMapSelection(m,force=false){
   const detail=g.querySelector('.pm-room-detail'),b=paintedRooms.get(id);
   if(detail&&b){if((sel||cur)&&(!was||!detail.hasChildNodes())){const style=b.role==='court'?'garden':b.role==='corridor'||b.role==='gate'?'passage':roomStyle(b.node);detail.innerHTML=artTone(houseDetails(b,style,m.seed||m.name));}else if(!sel&&!cur&&detail.hasChildNodes())detail.replaceChildren();}
  }
- const windows=svg.querySelector('#pm-active-windows');if(windows&&paintedDisplay)windows.innerHTML=artTone([...new Set([selected,m.current])].map(id=>paintedRooms.get(id)).filter(Boolean).map(b=>houseWindows(b,paintedDisplay)).join(''));
  paintedSelection=selected;paintedCurrent=m.current;
 }
 function renderScene(m,p,overlay,data){

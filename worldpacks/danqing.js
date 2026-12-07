@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.9.2',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.9.3',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -370,7 +370,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   if(path.length)chains.push(path.sort((a,b)=>a.x-b.x));
  }
  // Splitting very long chains preserves irregular depth ordering.
- const ranges=[];for(const c of chains)for(let i=0;i<c.length;i+=6)ranges.push(c.slice(i,i+6));
+ const ranges=chains; // Preserve original connected crest chains.
  ranges.sort((a,b)=>a.reduce((s,p)=>s+p.y,0)/a.length-b.reduce((s,p)=>s+p.y,0)/b.length);
  const airy=atmosphere==='soft'||atmosphere==='rich',rich=atmosphere==='rich',mistId='pm-mist-'+(hash(seed+'/mist')>>>0).toString(16);
  const mistCap=quality==='light'?5:quality==='fine'?16:10;let mistCount=0;
@@ -380,12 +380,13 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   const local=rng(seed+'/range/'+chain.map(p=>Math.round(p.x)+':'+Math.round(p.y)).join('/'));
   const mean=chain.reduce((s,p)=>s+p.y,0)/chain.length,far=mean/H<.45;
   const main=chain.reduce((a,b)=>a.h>b.h?a:b),family=Math.floor(local()*4);
-  const faces=chain.map((a,i)=>{
+  const rawFaces=chain.map((a,i)=>{
    const principal=a===main,kind=principal?'spire':a.h<maxH*.38?'hill':(['ridge','crag','hill','spire'][(family+i)%4]);
    const ratio=kind==='hill'?.36:kind==='ridge'?.66:kind==='crag'?.52:1;
    const h=(22+Math.min(1.3,a.h)*43+local()*12)*span*ratio*(principal?1.08:.76+local()*.24),w=(20+Math.min(1.3,a.h)*12+local()*10)*span*(kind==='hill'?1.16:kind==='ridge'?1.30:kind==='crag'?.68:.78);
    return {...a,kind,w,hh:h,topX:a.x+(local()-.5)*w*.45,topY:a.y-h,footY:a.y+(5+local()*7)*span};
-  }).filter(safeFace);
+  });
+  const faces=rawFaces.filter(safeFace);
   if(!faces.length)continue;
   // Back slope: a single connected outline with distinct sharp summits.
   const first=faces[0],last=faces.at(-1),outline=[[first.x-first.w,first.footY]];
@@ -405,7 +406,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   out+='<g class="pm-ink-range" opacity="'+opacity+'">';
   // A secondary silhouette extends the existing ridge, rather than inventing
   // unrelated mountains. Keep it within the same conservative protection test.
-  if(airy&&depth<.55&&safeBox(whole[0]-4*span,whole[1]-14*span,whole[2]+4*span,whole[3])){
+  if(airy&&faces.length===rawFaces.length&&depth<.55&&safeBox(whole[0]-4*span,whole[1]-14*span,whole[2]+4*span,whole[3])){
    const shadow=faces.map(a=>[a.topX,a.topY-(6+Math.min(8,a.hh*.12))*span]),rim=[[first.x-first.w,first.footY-5*span]];
    for(let k=0;k<shadow.length;k++){const a=shadow[k],b=faces[k];rim.push([a[0]-b.w*.46,a[1]+b.hh*.46],a,[a[0]+b.w*.4,a[1]+b.hh*.38]);}
    rim.push([last.x+last.w,last.footY-5*span]);
@@ -415,7 +416,17 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
   }
   const votes=new Map();for(const a of faces){const b=biomeAt(climate,W,H,a.x,a.y);if(b!=='sea')votes.set(b,(votes.get(b)||0)+1);}
   const rangeBiome=[...votes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||'temperate',rangePalette=biomePalette[rangeBiome];
-  if(safeBox(...whole))out+='<path d="'+silhouette+'" fill="'+(rangePalette?.base||(far?'#bdcbb0':'#9db995'))+'" stroke="'+(far?'#8a9e85':'#5d7961')+'" stroke-width="'+fmt(.8*span)+'" stroke-linejoin="round"/>';
+  if(faces.length===rawFaces.length&&safeBox(...whole))out+='<path d="'+silhouette+'" fill="'+(rangePalette?.base||(far?'#bdcbb0':'#9db995'))+'" stroke="'+(far?'#8a9e85':'#5d7961')+'" stroke-width="'+fmt(.8*span)+'" stroke-linejoin="round"/>';
+  // Independently protected saddles reconnect consecutive safe peaks.
+  for(let i=1;i<rawFaces.length;i++){
+   const a=rawFaces[i-1],b=rawFaces[i];
+   if(!faces.includes(a)||!faces.includes(b))continue;
+   const x0=a.x,x1=b.x,mid=(x0+x1)/2,y0=a.footY,y1=b.footY,baseY=(y0+y1)/2,crest=baseY-Math.min(a.hh,b.hh)*.30;
+   if(x1<=x0||!safeBox(x0,Math.min(crest-3*span,y0-a.hh*.32,y1-b.hh*.32),x1,Math.max(y0,y1)+5*span))continue;
+   if([.2,.4,.6,.8].some(t=>sample((a.x+(b.x-a.x)*t)/W,(a.y+(b.y-a.y)*t)/H)<threshold*.78))continue;
+   const kind=biomeAt(climate,W,H,mid,(a.y+b.y)/2),fill=biomePalette[kind]?.base||'#a8b99a';
+   out+='<path class="pm-ridge-saddle" d="M'+pt(x0,y0-a.hh*.32)+'Q'+pt(mid,crest-3*span)+' '+pt(x1,y1-b.hh*.32)+'L'+pt(x1,y1)+'Q'+pt(mid,baseY+5*span)+' '+pt(x0,y0)+'Z" fill="'+fill+'" opacity=".85"/>';
+  }
   // Each face has a sharply outlined crest, a mineral-colored sunlit slope,
   // a shaded ravine and curved rock folds, all varied by its own seed.
   for(const a of [...faces].sort((a,b)=>a.y-b.y)){
@@ -427,7 +438,7 @@ function terrainPainter(field,W,H,quality,seed,nodes=[],rivers=[],lakes=[],clima
     type==='ridge'?'M'+pt(...left)+'L'+pt(x-w*.55,y+h*.49)+'L'+pt(x-w*.26,y+h*.28)+'L'+pt(x-w*.12,y+h*.32)+'L'+pt(x,y)+'L'+pt(x+w*.22,y+h*.18)+'L'+pt(x+w*.39,y+h*.11)+'L'+pt(x+w*.59,y+h*.47)+'L'+pt(...right)+'Q'+pt(fx,fy+8*span)+' '+pt(...left)+'Z':
     type==='crag'?'M'+pt(...left)+'L'+pt(x-w*.32,y+h*.46)+'L'+pt(x-w*.25,y+h*.12)+'L'+pt(x-w*.05,y)+'L'+pt(x+w*.25,y+h*.06)+'L'+pt(x+w*.30,y+h*.54)+'L'+pt(...right)+'Q'+pt(fx,fy+5*span)+' '+pt(...left)+'Z':
     'M'+pt(x,y)+leftEdge.map(a=>'L'+pt(...a)).join('')+'Q'+pt(fx-w*.64,y+h*.84)+' '+pt(...left)+'Q'+pt(fx,fy+10*span)+' '+pt(...right)+rightEdge.slice().reverse().map(a=>'L'+pt(...a)).join('')+'Z';
-   const biome=rangeBiome,pal=biomePalette[biome],snow=alpineCover(climate,W,H,a.x,a.y);
+   const biome=biomeAt(climate,W,H,a.x,a.y),pal=biomePalette[biome],snow=alpineCover(climate,W,H,a.x,a.y);
    const colors=pal?[pal.light,pal.dark]:type==='hill'?['#d1d4ac','#bcc79a']:type==='crag'?['#a4b1a1','#899e8a']:type==='ridge'?['#bac9ac','#94b39a']:['#bdcda8','#a7be93'];
    out+='<path class="pm-landform-'+type+'" data-biome="'+biome+'" d="'+profile+'" fill="'+colors[far?0:1]+'" stroke="'+(pal?.ink||'#607c63')+'" stroke-opacity="'+(far?.60:.95)+'" stroke-width="'+fmt(.9*span)+'" stroke-linejoin="round"/>';
    const clip='pm-ridge-'+hash(seed+'/'+a.x+'/'+a.y).toString(16);out+='<defs><clipPath id="'+clip+'"><path d="'+profile+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
@@ -475,7 +486,7 @@ function landscapeDetails(m,p,data){
  samples.sort((a,b)=>a.key-b.key);
  for(const {x,y,h,slope} of samples){if(chosen.length>=cap)break;if(x<24*span||x>W-24*span||y<24*span||y>H-24*span||near(x,y,35)||wet(x,y,15)||chosen.some(a=>Math.hypot(x-a.x,y-a.y)<26*span))continue;
   if(h>.38)continue;const town=nodes.some(n=>['settlement','hilltown'].includes(n.terrainRole)&&Math.hypot(x-n.x,y-n.y)<100*span);
-  const local=rng(seed+'/detail/'+Math.round(x)+'/'+Math.round(y)),biome=biomeAt(data.climate,W,H,x,y),type=biome==='desert'?'sand':biome==='snow'?'rock':town&&h<.15&&slope<.06&&local()<.48?'field':h>.17&&slope>.045?'rock':local()<.24?'sand':'grass';
+  const local=rng(seed+'/detail/'+Math.round(x)+'/'+Math.round(y)),biome=biomeAt(data.climate,W,H,x,y),type=biome==='desert'?'sand':biome==='snow'?'rock':town&&h<.15&&slope<.06&&local()<.48?'field':h>.17&&slope>.045?'rock':biome==='steppe'&&local()<.22?'sand':'grass';
   chosen.push({x,y});const z=span*(.7+local()*.7),g=groups[type];
   if(type==='field'){const w=10*z,h=7*z;g.push('<g transform="translate('+xy(x,y)+') rotate('+Math.round(local()*38-19)+')"><path d="M'+xy(-w,-h)+'H'+fmt(w)+'V'+fmt(h)+'H'+fmt(-w)+'Z" fill="#d0d1a3" stroke="#a9aa80" stroke-width=".6"/><path d="'+[1,2,3].map(i=>'M'+xy(-w+i*w/2,-h)+'V'+fmt(h)).join('')+'" stroke="#a9aa80" fill="none" stroke-width=".65"/></g>');}
   else if(type==='rock'){g.push('<g transform="translate('+xy(x,y)+') scale('+z+')"><path d="M-9 3L-5 -4 0 -6 4 1 8 -2 11 4Z" fill="#b8b9a1" stroke="#8c957c" stroke-width=".7"/><path d="M0 -6L-1 2M4 1L8 4" stroke="#7d8b77" fill="none" stroke-width=".65"/></g>');}
@@ -499,7 +510,7 @@ function landscapeRegions(m,p,data){
  const nearTown=(x,y)=>nodes.some(n=>['settlement','hilltown','port'].includes(n.terrainRole)&&Math.hypot(n.x-x,n.y-y)<120*span);
  const low=(x,y)=>at(x,y)<max*.21,fmt=v=>Math.round(v*10)/10,pt=(x,y)=>fmt(x)+' '+fmt(y);
  const candidates=[];for(let j=4;j<rows-4;j+=4)for(let i=4;i<cols-4;i+=4){const x=i/(cols-1)*W,y=j/(rows-1)*H,v=at(x,y);
-  if(v>max*.42||inLake(x,y)||nodes.some(n=>Math.hypot(x-n.x,y-n.y)<47*span))continue;
+  if(v>max*.42||biomeAt(data.climate,W,H,x,y)==='sea'||inLake(x,y)||nodes.some(n=>Math.hypot(x-n.x,y-n.y)<47*span))continue;
   const biome=biomeAt(data.climate,W,H,x,y);
   const kind=biome==='desert'||biome==='snow'?'foothill':low(x,y)&&nearWater(x,y,48*span)?'alluvial':low(x,y)&&nearTown(x,y)?'cultivated':v>max*.17?'foothill':'meadow';
   candidates.push({x,y,kind,biome,score:r()+(kind==='alluvial'?.19:kind==='cultivated'?.12:0)});
@@ -508,11 +519,13 @@ function landscapeRegions(m,p,data){
  for(const a of candidates){if(chosen.length>=cap)break;if(chosen.some(b=>Math.hypot(a.x-b.x,a.y-b.y)<82*span))continue;
   const x=a.x,y=a.y,rx=(25+r()*28)*span,ry=(13+r()*19)*span,points=[];
   for(let i=0;i<12;i++){const t=i*Math.PI/6,f=.75+r()*.23;points.push([x+Math.cos(t)*rx*f,y+Math.sin(t)*ry*f]);}
-  if(points.some(([u,v])=>u<12||v<12||u>W-12||v>H-12||at(u,v)>max*.48||inLake(u,v)||nodes.some(n=>Math.hypot(n.x-u,n.y-v)<30*span)))continue;
+  if(points.some(([u,v])=>u<12||v<12||u>W-12||v>H-12||at(u,v)>max*.48||biomeAt(data.climate,W,H,u,v)==='sea'||inLake(u,v)||nodes.some(n=>Math.hypot(n.x-u,n.y-v)<30*span)))continue;
   if(a.kind==='cultivated'&&points.some(([u,v])=>!low(u,v)||nearWater(u,v,10*span)))continue;
   chosen.push(a);
   const mid=(u,v)=>pt((u[0]+v[0])/2,(u[1]+v[1])/2),d='M'+mid(points.at(-1),points[0])+points.map((p,i)=>'Q'+pt(...p)+' '+mid(p,points[(i+1)%points.length])).join('')+'Z';
-  const fill=({snow:'#d8e0d9',desert:'#dac198',steppe:'#c9c99e',tropical:'#a3bf96',wetland:'#b3cdb7'})[a.biome]||{alluvial:'#c1cfb5',cultivated:'#d4d3a8',foothill:'#b8c3a3',meadow:'#c8d1aa'}[a.kind];
+  const palette={snow:'#d8e0d9',desert:'#dac198',steppe:'#c9c99e',tropical:'#a3bf96',wetland:'#b3cdb7'},fallback={alluvial:'#c1cfb5',cultivated:'#d4d3a8',foothill:'#b8c3a3',meadow:'#c8d1aa'}[a.kind];
+  const tones=[a.biome,a.biome,...points.map(([u,v])=>biomeAt(data.climate,W,H,u,v))].filter(k=>k!=='sea').map(k=>palette[k]||fallback);
+  const fill='#'+[1,3,5].map(i=>Math.round(tones.reduce((sum,c)=>sum+parseInt(c.slice(i,i+2),16),0)/(tones.length||1)).toString(16).padStart(2,'0')).join('');
   let brush='';
   for(let i=0;i<(quality==='light'?4:8);i++){
    const u=x+(r()-.5)*rx*1.15,v=y+(r()-.5)*ry*.85;
@@ -689,6 +702,39 @@ function marineLandscape(m,p,data,landArt){
  return '<g class="pm-marine"><defs><clipPath id="'+id+'"><path d="'+path+'" clip-rule="evenodd" fill-rule="evenodd"/></clipPath></defs><rect width="'+W+'" height="'+H+'" fill="#b8cfc5"/><path d="'+waves+'" fill="none" stroke="#7eaa9e" opacity=".60" stroke-width="'+fmt(.85*span)+'" stroke-linecap="round"/><path d="'+shoals+'" fill="none" stroke="#e1e4cb" opacity=".8" stroke-width="'+fmt(1.1*span)+'"/>'+mouths.join('')+'<path d="'+path+'" fill="none" stroke="#d6d7b3" stroke-width="'+fmt(11*span)+'" stroke-linejoin="round"/><g clip-path="url(#'+id+')">'+landArt+marsh.join('')+'</g><path d="'+path+'" fill="none" stroke="#78998b" stroke-width="'+fmt(1.15*span)+'" stroke-linejoin="round"/></g>';
 }
 
+/* Seeded forest communities on existing anchors, using shared river geometry. */
+function forestCommunities(m,p,data){
+ const {W,H,nodes}=p,span=Math.min(W/800,H/600),q=getQuality(),seed=m.seed||m.name,fmt=v=>Math.round(v*10)/10;
+ const hf=data.heightfield,at=(x,y)=>hf?hf.values[Math.max(0,Math.min(hf.rows-1,Math.round(y/H*(hf.rows-1))))*hf.cols+Math.max(0,Math.min(hf.cols-1,Math.round(x/W*(hf.cols-1))))]/hf.scale:0;
+ const coast=data.coast,sea=(x,y)=>coast&&coast.mask[Math.max(0,Math.min(coast.rows-1,Math.round(y/H*(coast.rows-1))))][Math.max(0,Math.min(coast.cols-1,Math.round(x/W*(coast.cols-1))))]==='1';
+ const segs=[];for(const river of waterGeometry(data,W,H))for(let i=1;i<river.points.length;i++)segs.push({a:river.points[i-1],b:river.points[i],margin:Math.max(river.widths[i-1],river.widths[i])+4*span});
+ const lakes=(data.lakes||[]).map(a=>Array.from({length:a.length/2},(_,i)=>[a[i*2]*W/1000,a[i*2+1]*H/1000]));
+ const distance=(x,y,a,b)=>{const u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*u+(y-a[1])*v)/(u*u+v*v||1)));return Math.hypot(x-a[0]-t*u,y-a[1]-t*v);};
+ const wet=(x,y,r)=>segs.some(({a,b,margin})=>distance(x,y,a,b)<r+margin)||lakes.some(a=>{let inside=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if(distance(x,y,u,v)<r+3*span)return true;if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])inside=!inside;}return inside;});
+ const clear=(x,y,r)=>x-r>5*span&&y-r>8*span&&x+r<W-5*span&&y+r<H-5*span&&!nodes.some(n=>Math.hypot(x-n.x,y-n.y)<27*span+r)&&!wet(x,y,r)&&[[0,0],[-r,0],[r,0],[0,-r],[0,r],[-r*.7,-r*.7],[r*.7,-r*.7],[-r*.7,r*.7],[r*.7,r*.7]].every(([u,v])=>!sea(x+u,y+v)&&biomeAt(data.climate,W,H,x+u,y+v)!=='sea');
+ const chosen=[],groves=[],cap=q==='light'?100:q==='fine'?300:190;
+ for(const [i,[u,v,scale]] of (data.forest||[]).entries()){
+  if(chosen.length>=cap)break;
+  const x=u*W/1000,y=v*H/1000,local=rng(seed+'/community/'+u+'/'+v),kind=biomeAt(data.climate,W,H,x,y),h=at(x,y);
+  if(kind==='sea'||alpineCover(data.climate,W,H,x,y)>.72||h>.54||!clear(x,y,10*span))continue;
+  const slope=Math.hypot(at(x+10*span,y)-at(x-10*span,y),at(x,y+10*span)-at(x,y-10*span));if(slope>.17)continue;
+  const dry=kind==='desert'||kind==='steppe',cold=kind==='snow',dense=kind==='tropical'||kind==='wetland';
+  if(local()<(kind==='desert'?.82:kind==='steppe'?.47:cold?.45:0))continue;
+  const qty=dry?1+(local()<.20?1:0):cold?1+Math.floor(local()*2):q==='light'?2:dense?4+Math.floor(local()*3):2+Math.floor(local()*4),angle=local()*Math.PI*2,aspect=.55+local()*.4,group=[];
+  for(let j=0;j<qty&&chosen.length<cap;j++){
+   const a=angle+j*2.399+(local()-.5)*.8,d=j?(7+Math.sqrt(j)*6+local()*6)*span:0,tx=x+Math.cos(a)*d,ty=y+Math.sin(a)*d*aspect;
+   const k=biomeAt(data.climate,W,H,tx,ty),e=at(tx,ty),z=Math.max(.17,Math.min(.66,(.23+scale*.004)*(j?.65+local()*.35:1)))*span;
+   if(k==='sea'||alpineCover(data.climate,W,H,tx,ty)>.72||e>.54||Math.abs(e-h)>.13||!clear(tx,ty,24*z)||chosen.some(b=>Math.hypot(b.x-tx,b.y-ty)<Math.max(4*span,(b.z+z)*8)))continue;
+   const variant=j?Math.floor(local()*3):data.art?.forest?.[i],entry={x:tx,y:ty,z,kind:k,variant:Number.isInteger(variant)?((variant%3)+3)%3:Math.floor(local()*3)};
+   group.push(entry);chosen.push(entry);
+  }
+  if(group.length)groves.push(group);
+ }
+ let ground='',trees='';
+ for(const group of groves){if(group.length<2)continue;for(const a of group){const fill=a.kind==='desert'?'#c9b58b':a.kind==='steppe'?'#bac195':a.kind==='snow'?'#c3d0c4':a.kind==='tropical'?'#91ad82':'#aebd94';ground+='<ellipse cx="'+fmt(a.x)+'" cy="'+fmt(a.y+2*span)+'" rx="'+fmt(10*a.z)+'" ry="'+fmt(5*a.z)+'" fill="'+fill+'" opacity=".42"/>';}}
+ for(const a of chosen.sort((a,b)=>a.y-b.y))trees+='<g class="pm-community-tree" data-biome="'+a.kind+'">'+ecologicalTree(a.kind,fmt(a.x),fmt(a.y),a.z,a.variant)+'</g>';
+ return '<g class="pm-forest-communities"><g class="pm-grove-ground">'+ground+'</g><g class="pm-grove-canopy">'+trees+'</g></g>';
+}
 function paintTerrain(m,p,data){
  const {W,H}=p,seed=m.seed||m.name,r=rng(seed+'/terrain-v2-art');
  const near=(x,y,d)=>p.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<d);
@@ -711,12 +757,7 @@ function paintTerrain(m,p,data){
  s+='<path d="'+data.hatches.filter((_,i)=>getQuality()!=='light'||i%3===0).map(path).join(' ')+'" fill="none" stroke="#66765d" stroke-width=".85" opacity=".30" stroke-linecap="round"/>';
  for(const {a:[x,y,scale],i} of data.mountains.map((a,i)=>({a,i})).sort((a,b)=>a.a[1]-b.a[1])){const px=x*W/1000,py=y*H/1000;if(!near(px,py,33))s+=mountainMark(px,py,.38+scale*.009,r,data.art?.mountains[i]);}
  }
- // Forest marks become small groves, with low-density singles between them.
- for(const [i,[x,y,scale]] of data.forest.entries()){const px=x*W/1000,py=y*H/1000;if(near(px,py,35))continue;
-  const local=rng(seed+'/grove/'+i),biome=biomeAt(data.climate,W,H,px,py);if(biome==='sea'||(biome==='desert'&&local()<.77)||(biome==='snow'&&local()<.35))continue;const group=local()<(biome==='tropical'?.90:biome==='desert'?.12:.56),qty=group?(getQuality()==='light'?2:3+Math.floor(local()*3)):1;
-  for(let j=0;j<qty;j++){const a=j*2.4+local()*.7,d=j?7+local()*13:0,tx=px+Math.cos(a)*d,ty=py+Math.sin(a)*d;if(tx<12||ty<16||tx>W-12||ty>H-12||near(tx,ty,27))continue;
-   const k=biomeAt(data.climate,W,H,tx,ty);if(k==='sea')continue;s+=ecologicalTree(k,tx,ty,(.23+scale*.004)*(j? .64+local()*.36:1),j?Math.floor(local()*3):data.art?.forest[i]);}
- }
+ s+=forestCommunities(m,p,data);
  // Paths are derived from the catchment network; no independently drawn random river.
  s+=paintWaterways(m,p,data);
  // Keep a geographic boundary treatment for named districts, not an asserted border.

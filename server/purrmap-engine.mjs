@@ -1,4 +1,8 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import * as fs from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
 function relief(seed,family,wet=false){
  const N=81,M=61,field=new Float32Array(N*M),at=(x,y)=>field[y*N+x];
  let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
@@ -279,12 +283,59 @@ function selectGeometry(kind,seed,family,count,wet,history=[],budget=3){
  return {...artProfile(kind,best.data,best.candidateSeed),selection:{version:1,fingerprint:best.rank.fingerprint,quality:best.rank.quality,novelty:best.novelty===null?null:Math.round(best.novelty*100),attempts,index:best.index}};
 }
 
+
+const CACHE_SCHEMA=1,CACHE_REV='geometry-v0.6.0',MEM_LIMIT=8,DISK_LIMIT=32,BYTE_LIMIT=1500000,ENTRY_LIMIT=150000;
+function makeCacheStore(fs,filename){
+ const memory=new Map(),disk=new Map();let diskReady=false,error=false,bytes=0;
+ const touch=(map,k,v,limit)=>{map.delete(k);map.set(k,v);while(map.size>limit)map.delete(map.keys().next().value);};
+ const valid=(k,v)=>typeof k==='string'&&/^[a-f0-9]{64}$/.test(k)&&v&&v.version===1&&(v.terrainVersion===2||v.cityVersion===1||v.houseVersion===1)&&v.selection?.version===1;
+ const encode=()=>JSON.stringify({schema:CACHE_SCHEMA,revision:CACHE_REV,entries:[...disk]});
+ const trim=()=>{let body=encode();while(disk.size>DISK_LIMIT||Buffer.byteLength(body)>BYTE_LIMIT){disk.delete(disk.keys().next().value);body=encode();}bytes=Buffer.byteLength(body);return body;};
+ async function load(){
+  memory.clear();disk.clear();bytes=0;
+  try{await fs.mkdir(dirname(filename),{recursive:true,mode:0o700});diskReady=true;error=false;
+   let stat;try{stat=await fs.stat(filename);}catch(e){if(e.code==='ENOENT')return;throw e;}
+   if(!stat.isFile()||stat.size>BYTE_LIMIT)throw Error('cache size invalid');
+   const raw=await fs.readFile(filename,'utf8');if(Buffer.byteLength(raw)>BYTE_LIMIT)throw Error('cache size invalid');
+   const d=JSON.parse(raw);if(d.schema!==CACHE_SCHEMA||d.revision!==CACHE_REV||!Array.isArray(d.entries)||d.entries.length>DISK_LIMIT)return;
+   for(const e of d.entries){if(Array.isArray(e)&&e.length===2&&valid(...e)&&Buffer.byteLength(JSON.stringify(e[1]))<=ENTRY_LIMIT)touch(disk,e[0],e[1],DISK_LIMIT);}
+   trim();
+  }catch(e){error=true;disk.clear();bytes=0;console.warn('[PurrMap Engine] cache load:',e.message);}
+ }
+ async function flush(){
+  if(!diskReady)return;
+  const body=trim(),tmp=filename+'.'+process.pid+'.tmp';
+  try{await fs.writeFile(tmp,body,{mode:0o600});await fs.rename(tmp,filename);error=false;}
+  catch(e){error=true;try{await fs.unlink(tmp);}catch{}console.warn('[PurrMap Engine] cache write:',e.message);}
+ }
+ function get(k){
+  if(memory.has(k)){const v=memory.get(k);touch(memory,k,v,MEM_LIMIT);if(disk.has(k))touch(disk,k,v,DISK_LIMIT);return {data:v,source:'memory'};}
+  if(disk.has(k)){const v=disk.get(k);touch(disk,k,v,DISK_LIMIT);touch(memory,k,v,MEM_LIMIT);return {data:v,source:'disk'};}
+  return null;
+ }
+ async function put(k,v){if(!valid(k,v))return;touch(memory,k,v,MEM_LIMIT);if(Buffer.byteLength(JSON.stringify(v))>ENTRY_LIMIT)return;touch(disk,k,v,DISK_LIMIT);await flush();}
+ async function clear(){memory.clear();disk.clear();bytes=0;if(!diskReady)return;try{await fs.unlink(filename);error=false;}catch(e){if(e.code!=='ENOENT'){error=true;throw e;}}}
+ function stats(){return {memoryEntries:memory.size,memoryLimit:MEM_LIMIT,diskEntries:disk.size,diskLimit:DISK_LIMIT,diskBytes:bytes,diskByteLimit:BYTE_LIMIT,diskReady:diskReady&&!error};}
+ return {load,get,put,clear,stats};
+}
+
 export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local terrain, city, dwelling and deterministic art profiles; no AI or external requests.'};
-const cache=new Map();let job=null;let stopped=false;
+const digest=s=>createHash('sha256').update(s).digest('hex');
+const cache=isMainThread?makeCacheStore(fs,join(homedir(),'.cache','purrmap-engine',digest(process.cwd()).slice(0,24)+'.json')):null;
+let job=null,pending=null,stopped=false,clearing=false;
+const metrics={memoryHits:0,diskHits:0,generated:0,failures:0,shared:0,lastMs:null};
 if(!isMainThread){const {kind,seed,family,count,wet,history,budget}=workerData;parentPort.postMessage(selectGeometry(kind,seed,family,count,wet,history,budget));}
 export async function init(router){
- stopped=false;
- router.get('/status',(_req,res)=>res.json({version:'0.6.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1'],active:!!job}));
+ stopped=false;await cache.load();
+ const sameOrigin=req=>req.get('sec-fetch-site')!=='cross-site';
+ const status=()=>({version:'0.7.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1','candidate-ranking-v1','persistent-cache-v1','single-flight'],active:!!pending||clearing,...cache.stats(),...metrics});
+ router.get('/status',(req,res)=>{if(!sameOrigin(req))return res.status(403).json({error:'same-origin only'});res.set('Cache-Control','no-store');return res.json(status());});
+ router.post('/cache/clear',async(req,res)=>{
+  // Custom header and same-origin checks complement SillyTavern's own CSRF middleware.
+  if(!sameOrigin(req)||req.get('x-purrmap-action')!=='clear-cache')return res.status(403).json({error:'same-origin only'});
+  if(pending||clearing||stopped)return res.status(409).json({error:'engine busy'});
+  clearing=true;try{await cache.clear();return res.json(status());}catch{return res.status(503).json({error:'cache clear failed'});}finally{clearing=false;}
+ });
  const handle=kind=>async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.
   if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'same-origin only'});
@@ -297,24 +348,37 @@ export async function init(router){
   if(rawHistory!==undefined&&(typeof rawHistory!=='string'||!/^[a-f0-9]{32}(,[a-f0-9]{32}){0,5}$/.test(rawHistory)))return res.status(400).json({error:'invalid fingerprints'});
   if(rawBudget!==undefined&&(typeof rawBudget!=='string'||!/^[1-3]$/.test(rawBudget)))return res.status(400).json({error:'invalid candidate budget'});
   const history=rawHistory?rawHistory.split(','):[],budget=rawBudget?Number(rawBudget):1;
-  const wet=req.query.wet==='1',k=kind+':'+seed+':'+family+':'+(kind!=='world'?count:Number(wet))+':'+budget+':'+history.join(',');
-  if(cache.has(k)){const v=cache.get(k);cache.delete(k);cache.set(k,v);return res.json(v);}
-  if(job||stopped)return res.status(503).json({error:'engine busy'});
-  try{
-   const worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count,history,budget},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});
-   job=worker;
-   const result=await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(new Error('terrain timeout')),7000);
-    worker.once('message',v=>{clearTimeout(timer);resolve(v);});
-    worker.once('error',e=>{clearTimeout(timer);reject(e);});
-    worker.once('exit',()=>{clearTimeout(timer);reject(new Error('worker exited'));});
-   });
-   if(stopped)return res.status(503).json({error:'engine stopped'});
-   cache.set(k,result);while(cache.size>8)cache.delete(cache.keys().next().value);res.json(result);
-  }catch(e){console.warn('[PurrMap Engine]',e.message);if(!res.headersSent)res.status(503).json({error:'terrain unavailable'});}
-  finally{const w=job;if(w)await w.terminate().catch(()=>{});if(job===w)job=null;}
+  const wet=req.query.wet==='1',k=digest(JSON.stringify([CACHE_REV,kind,seed,family,kind==='world'?Number(wet):count,budget,history]));
+  res.set('Cache-Control','no-store');
+  if(stopped||clearing)return res.status(503).json({error:'engine busy'});
+  const hit=cache.get(k);
+  if(hit){metrics[hit.source==='memory'?'memoryHits':'diskHits']++;res.set('X-PurrMap-Cache',hit.source);return res.json(hit.data);}
+  if(pending){
+   if(pending.key!==k){res.set('Retry-After','1');return res.status(503).json({error:'engine busy'});}
+   metrics.shared++;
+   try{const result=await pending.promise;res.set('X-PurrMap-Cache','shared');return res.json(result);}catch{return res.status(503).json({error:'terrain unavailable'});}
+  }
+  const started=Date.now(),task={key:k,promise:null};pending=task;
+  task.promise=(async()=>{
+   let worker;
+   try{
+    worker=new Worker(new URL(import.meta.url),{workerData:{seed,family,wet,kind,count,history,budget},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});job=worker;
+    const result=await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(new Error('terrain timeout')),7000);
+     worker.once('message',v=>{clearTimeout(timer);resolve(v);});
+     worker.once('error',e=>{clearTimeout(timer);reject(e);});
+     worker.once('exit',()=>{clearTimeout(timer);reject(new Error('worker exited'));});
+    });
+    if(stopped)throw Error('engine stopped');
+    metrics.generated++;metrics.lastMs=Date.now()-started;
+    await cache.put(k,result);return result;
+   }catch(e){metrics.failures++;console.warn('[PurrMap Engine]',e.message);throw e;}
+   finally{if(worker)await worker.terminate().catch(()=>{});if(job===worker)job=null;if(pending===task)pending=null;}
+  })();
+  try{const result=await task.promise;res.set('X-PurrMap-Cache','generated');return res.json(result);}
+  catch{if(!res.headersSent)return res.status(503).json({error:'terrain unavailable'});}
  };
  router.get('/relief',handle('world'));router.get('/city',handle('city'));router.get('/house',handle('house'));
  console.log('[PurrMap Engine] local terrain and city ready');
 }
-export async function exit(){stopped=true;cache.clear();if(job)await job.terminate().catch(()=>{});}
+export async function exit(){stopped=true;if(job)await job.terminate().catch(()=>{});if(pending?.promise)await pending.promise.catch(()=>{});}

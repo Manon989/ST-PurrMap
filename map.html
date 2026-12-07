@@ -501,7 +501,7 @@ function backendInk(m,p){
    }
   });
  }
- if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.heightfield?'千峰竞秀已启用 · 连绵峰峦与皴纹 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
+ if(box)box.textContent=item?.status==='ready'?(item.data?.houseVersion===1?'宅居引擎已启用 · 自由生长 · 零模型请求':item.data?.cityVersion===1?'城郭引擎已启用 · 自然街坊 · 零模型请求':item.data?.heightfield?'山水百景已启用 · 地形语义布局 · 零模型请求':item.data?.terrainVersion===2?'山河引擎已启用 · 统一地形与水文 · 零模型请求':'后端精绘已启用 · 等高线与山势排线 · 零模型请求'):item?.status==='pending'?'本地后端精绘中…':backendUnavailable.has(m.kind)?'未检测到相应后端 · 前端绘图正常':'前端绘图 · 后端可重试';
  if(box&&item?.status==='ready'&&item.data.selection){const v=item.data.selection;box.textContent+=' · 候选 '+v.attempts+' · 构图评分 '+v.quality+'/100'+(v.novelty===null?'':' · 差异指数 '+v.novelty+'/100');}
  if(box&&item?.status==='ready'){const source={memory:'内存命中',disk:'磁盘命中',shared:'共享任务',generated:'新计算'}[item.cacheSource];if(source)box.textContent+=' · '+source;}
  if(retry)retry.hidden=item?.status==='pending'||item?.status==='ready';
@@ -515,9 +515,9 @@ function backendInk(m,p){
 
 
 let terrainArtCache=new WeakMap();
-function paintTerrain(m,p,data){if(terrainArtCache.has(data))return terrainArtCache.get(data);const s=worldRenderer().paintTerrain(m,p,data);terrainArtCache.set(data,s);return s;}
+function paintTerrain(m,p,data){const key=JSON.stringify(p.nodes.map(n=>[n.id,n.x,n.y,n.t,n.n,n.d]));const old=terrainArtCache.get(data);if(old?.key===key)return old.svg;const s=worldRenderer().paintTerrain(m,p,data);terrainArtCache.set(data,{key,svg:s});return s;}
 let atlasArtCache=new WeakMap();
-function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embedded&&!preview&&backendEnabled&&data?.cityVersion===1){p=cityDisplay(p,data);base=paintNaturalCity(m,p,data);}else if(m.kind==='world'&&embedded&&!preview&&backendEnabled&&data?.terrainVersion===2)base=paintTerrain(m,p,data);else{base=atlasArtCache.get(p);if(base===undefined){base=m.kind==='city'?paintCityBase(m,p):paintWorldBase(m,p);atlasArtCache.set(p,base);}}p=applyManualLayout(m,p);pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-recorded-roads" pointer-events="none">'+atlasLinks(m,p)+'</g>'+atlasLabels(m,p);}
+function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embedded&&!preview&&backendEnabled&&data?.cityVersion===1){p=cityDisplay(p,data);base=paintNaturalCity(m,p,data);}else if(m.kind==='world'&&embedded&&!preview&&backendEnabled&&data?.terrainVersion===2){p=worldDisplay(m,p,data);p=applyManualLayout(m,p);base=paintTerrain(m,p,data);}else{base=atlasArtCache.get(p);if(base===undefined){base=m.kind==='city'?paintCityBase(m,p):paintWorldBase(m,p);atlasArtCache.set(p,base);}}p=applyManualLayout(m,p);pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-recorded-roads" pointer-events="none">'+atlasLinks(m,p)+'</g>'+atlasLabels(m,p);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}
 function buildHousePlan(m){
@@ -675,7 +675,56 @@ $('engineEnabled').onchange=()=>{backendEnabled=$('engineEnabled').checked;rende
 $('engineRetry').onclick=()=>{if(!['world','city','house'].includes(active()?.kind))return;backendUnavailable.delete(active().kind);backendResults.delete(enginePlan(active()));render();};
 
 let paintedKey=null,paintedPlan=null,paintedData=null,paintedViewKey=null,paintedNodes=new Map(),paintedRooms=new Map(),paintedDisplay=null,paintedSelection=null,paintedCurrent=null,lastDetail=null,lastTrailKey=null;
-function baseDisplayPlan(m,p,data){if(data&&m.kind==='city'&&data.cityVersion===1)return cityDisplay(p,data);if(data&&m.kind==='house'&&data.houseVersion===1)return houseDisplay(m,p,data);return p;}
+
+function worldPlaceRole(n){
+ const name=String(n.n||''),type=String(n.t||''),desc=String(n.d||'');
+ if(/水域/.test(type))return 'water';
+ if(/山地/.test(type))return 'mountain';
+ if(/港口/.test(type)||/港口|码头|碼頭/.test(name))return 'port';
+ if(/都城|州城|城镇|城鎮|村落/.test(type)){
+  if(/山城|山中城|依山而建|建于山间|位于山谷|坐落于山谷|山寨/.test(name+' '+desc))return 'hilltown';
+  return 'settlement';
+ }
+ if(/山脉|山脈|山峰|山岭|山嶺/.test(name))return 'mountain';
+ return 'neutral';
+}
+const worldDisplayCache=new WeakMap();
+function worldDisplay(m,p,data){
+ if(!data?.heightfield)return p;
+ let cached=worldDisplayCache.get(data);if(cached?.base===p)return cached.plan;
+ const {W,H}=p,{cols,rows,values,scale}=data.heightfield,at=(i,j)=>values[j*cols+i]/scale;
+ const max=Math.max(...values)/scale||1;
+ const shore=[],lakes=(data.lakes||[]).map(a=>Array.from({length:a.length/2},(_,i)=>[a[2*i]*W/1000,a[2*i+1]*H/1000]));
+ for(const r of data.rivers||[])for(let i=0;i<r.points.length;i+=2)shore.push([r.points[i]*W/1000,r.points[i+1]*H/1000]);
+ for(const a of lakes)shore.push(...a);
+ const inLake=(x,y)=>lakes.some(a=>{let inside=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const u=a[i],v=a[j];if((u[1]>y)!==(v[1]>y)&&x<(v[0]-u[0])*(y-u[1])/(v[1]-u[1])+u[0])inside=!inside;}return inside;});
+ const candidates=[];
+ for(let j=3;j<rows-3;j+=2)for(let i=3;i<cols-3;i+=2){
+  const x=i/(cols-1)*W,y=j/(rows-1)*H;if(x<42||x>W-42||y<42||y>H-42)continue;
+  const h=at(i,j),slope=Math.hypot(at(i+1,j)-at(i-1,j),at(i,j+1)-at(i,j-1)),water=inLake(x,y),distance=shore.length?Math.min(...shore.map(a=>Math.hypot(x-a[0],y-a[1]))):Infinity;
+  candidates.push({x,y,h,slope,water,distance});
+ }
+ const roleRank={port:0,water:1,mountain:2,settlement:3,hilltown:4,neutral:5},used=[],byId=new Map(),spacing=Math.max(24,Math.min(54,Math.sqrt(W*H/Math.max(1,p.nodes.length))*.47));
+ const eligible=(c,role)=>role==='water'?c.water:role==='port'? !c.water&&c.distance<=60:role==='mountain'? !c.water&&c.h>=max*.54:role==='settlement'? !c.water&&c.distance>=12&&c.h<=max*.23&&c.slope<=.11:role==='hilltown'? !c.water&&c.h<=max*.65:!c.water;
+ const nodes=[...p.nodes].sort((a,b)=>roleRank[worldPlaceRole(a)]-roleRank[worldPlaceRole(b)]||a.id.localeCompare(b.id));
+ for(const n of nodes){
+  const role=worldPlaceRole(n);let best=null,score=Infinity,strict=true;
+  for(const pass of [true,false]){
+   for(const c of candidates){
+    if(used.some(a=>Math.hypot(a.x-c.x,a.y-c.y)<spacing))continue;
+    if(pass&&!eligible(c,role))continue;
+    if(!pass&&role!=='water'&&c.water)continue;
+    const distance=Math.hypot(c.x-n.x,c.y-n.y),terrain=role==='settlement'?c.h/max*110+c.slope*220:role==='port'?Math.min(c.distance,300)*1.8+c.h/max*45:role==='mountain'?(1-c.h/max)*95:role==='water'?Math.min(c.distance,300)*1.6:0;
+    const v=distance+terrain;if(v<score){best=c;score=v;strict=pass;}
+   }
+   if(best)break;
+  }
+  const v=best?{...n,x:Math.round(best.x),y:Math.round(best.y),terrainRole:role,terrainMatched:strict}:{...n,terrainRole:role,terrainMatched:false};used.push(v);byId.set(v.id,v);
+ }
+ const plan={...p,nodes:p.nodes.map(n=>byId.get(n.id)),byId};worldDisplayCache.set(data,{base:p,plan});return plan;
+}
+
+function baseDisplayPlan(m,p,data){if(data?.heightfield&&m.kind==='world')return worldDisplay(m,p,data);if(data&&m.kind==='city'&&data.cityVersion===1)return cityDisplay(p,data);if(data&&m.kind==='house'&&data.houseVersion===1)return houseDisplay(m,p,data);return p;}
 function effectivePlan(m,p,data){return applyManualLayout(m,baseDisplayPlan(m,p,data));}
 function updateMapSelection(m,force=false){
  const changed=force||paintedSelection!==selected||paintedCurrent!==m.current;if(!changed)return;

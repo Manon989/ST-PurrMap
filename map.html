@@ -649,6 +649,19 @@ function parseHouse(d){
 const houseDisplayCache=new WeakMap();
 // House semantics are independent of the world pack and renderer.
 // Preserve explicit purposes; unknown rooms stay neutral.
+// Spatial subtypes distinguish an outdoor platform from a planted
+// courtyard, and a named stair from an inferred vertical connection.
+function houseSpaceKind(n={}){
+ const name=String(n.n||''),type=String(n.t||'');
+ const match=v=>{
+  if(/阳台|陽台|露台|观景平台|觀景平台|balcony|terrace|viewing platform/i.test(v))return 'terrace';
+  if(/挑空|通高|双层高|雙層高|double.height|open.to.above/i.test(v))return 'doubleHeight';
+  if(/室内中庭|室內中庭|采光中庭|採光中庭|atrium/i.test(v))return 'atrium';
+  if(/楼梯|樓梯|梯间|梯間|staircase|stairwell|^stairs$/i.test(v))return 'stair';
+  return null;
+ };
+ return match(name)||match(type)||'';
+}
 function houseRoomSpec(n={}){
  const name=String(n.n||''),type=String(n.t||''),v=name+' '+type;
  const match=x=>{
@@ -667,7 +680,11 @@ function houseRoomSpec(n={}){
   if(/户外|戶外|outdoor/i.test(x))return ['court','garden','public'];
   return null;
  };
+ const special=houseSpaceKind(n);
+ if(special==='terrace')return {role:'court',purpose:'terrace',access:'public',known:true};
+ if(special==='stair')return {role:'corridor',purpose:'passage',access:'public',known:true};
  const k=match(name)||match(type);
+ if(special==='atrium'||special==='doubleHeight')return {role:'room',purpose:k?.[0]==='room'?k[1]:'hall',access:k?.[0]==='room'?k[2]:'public',known:true};
  if(k)return {role:k[0],purpose:k[1],access:k[2],known:true};
  return {role:'room',purpose:'room',access:'neutral',known:false};
 }
@@ -809,7 +826,7 @@ function houseProfile(m){
  if(/王府|府邸|庄园|莊園|宫殿|宮殿|四合院|庭院|courtyard|manor|palace/i.test(name))return 'courtyard';
  if(/公寓|住宅|私宅|别墅|別墅|apartment|home|residence|villa/i.test(name))return 'home';
  if(specs.filter(x=>x.purpose==='bed').length>=4&&specs.some(x=>x.purpose==='hall'))return 'lodging';
- if(specs.some(x=>x.role==='court'))return 'courtyard';
+ if(specs.some(x=>x.role==='court'&&x.purpose!=='terrace'))return 'courtyard';
  if(specs.filter(x=>x.access==='service').length>specs.length*.55)return 'service';
  return 'home';
 }
@@ -834,12 +851,12 @@ function buildPerimeterHousePlan(m,profile,family,shape){
  const nodes=m.nodes,count=nodes.length,r=rng((m.seed||m.name)+'/perimeter-v1');
  const W=Math.max(800,m.width||800,Math.min(4800,Math.ceil(Math.sqrt(count)*205/800)*800)),H=Math.max(600,m.height||600,Math.min(3600,Math.ceil(Math.sqrt(count)*155/600)*600));
  const specs=nodes.map(n=>({n,...houseRoomSpec(n),tie:r()})),entry=specs.find(v=>v.role==='gate'),named=specs.filter(v=>v.role==='corridor');
- const central=shape==='corner'?null:specs.find(v=>v.role==='court')||(profile==='courtyard'?{n:null,role:'court',purpose:'garden',access:'public'}:null);
+ const central=shape==='corner'?null:specs.find(v=>v.role==='court'&&v.purpose!=='terrace')||(profile==='courtyard'?{n:null,role:'court',purpose:'garden',access:'public'}:null);
  const rank={public:0,service:1,neutral:2,quiet:3,private:4};
  const roomspec=specs.filter(v=>v!==entry&&v!==central&&v.role!=='corridor').sort((a,b)=>rank[a.access]-rank[b.access]||Number(b.purpose==='hall')-Number(a.purpose==='hall')||a.tie-b.tie);
  const sides=shape==='corner'?['N','W']:shape==='openCourt'?['N','W','E']:['N','W','E','S'];
  const lists=Object.fromEntries(sides.map(k=>[k,[]])),size=v=>{
-  if(v.role==='court')return [10,9];if(v.role==='gate')return [4,5];
+  if(v.purpose==='terrace')return [8,4];if(v.role==='court')return [10,9];if(v.role==='gate')return [4,5];
   if(v.purpose==='hall')return [profile==='public'?12:10,8];if(v.purpose==='dining')return [8,7];
   if(v.purpose==='bath'||v.purpose==='store')return [4,5];
   if(v.purpose==='bed')return [profile==='lodging'?6:7,7];
@@ -901,7 +918,7 @@ function buildSpineHousePlan(m){
  const r=rng((m.seed||m.name)+'/semantic-plan-v1'),specs=nodes.map(n=>({n,...houseRoomSpec(n),j:r()})),entry=specs.find(v=>v.role==='gate'),corridors=specs.filter(v=>v.role==='corridor'),other=specs.filter(v=>v!==entry&&v.role!=='corridor');
  const priority={public:0,service:1,neutral:2,quiet:3,private:4};
  const roomSize=v=>{
-  if(v.role==='court')return [profile==='courtyard'?12:9,9];
+  if(v.purpose==='terrace')return [8,4];if(v.role==='court')return [profile==='courtyard'?12:9,9];
   if(v.role==='gate')return [4,5];
   if(v.purpose==='hall')return [profile==='public'?12:profile==='lodging'?10:9,8];
   if(v.purpose==='dining')return [8,7];
@@ -914,7 +931,7 @@ function buildSpineHousePlan(m){
  };
  // A courtyard is inferred only for an explicitly courtyard-like
  // building. It has no story ID and is never saved as a place.
- if(profile==='courtyard'&&!other.some(v=>v.role==='court'))other.push({n:null,role:'court',purpose:'garden',access:'public',j:-1});
+ if(profile==='courtyard'&&!other.some(v=>v.role==='court'&&v.purpose!=='terrace'))other.push({n:null,role:'court',purpose:'garden',access:'public',j:-1});
  other.sort((a,b)=>priority[a.access]-priority[b.access]||Number(b.purpose==='hall')-Number(a.purpose==='hall')||Number(b.role==='court')-Number(a.role==='court')||a.j-b.j);
  const roomList=other.map(v=>{const [w,h]=roomSize(v);return {...v,w:w+(profile==='lodging'&&v.purpose==='bed'?0:Math.floor(r()*2)),h};});
  const maxPerWing=Math.max(4,Math.min(18,Math.ceil(Math.sqrt(Math.max(1,count))*2.2))),wingCount=Math.max(1,Math.ceil(roomList.length/maxPerWing),Math.ceil(corridors.length/8));
@@ -931,7 +948,7 @@ function buildSpineHousePlan(m){
  const sections=[];let y=0,ci=0,maximumX=0;
  for(let wi=0;wi<wings.length;wi++){
   const north=[],south=[];let nw=0,sw=0;
-  for(const v of wings[wi]){const top=profile==='courtyard'&&v.role==='court'?true:nw===sw?r()<.5:nw<sw;(top?north:south).push(v);if(top)nw+=v.w;else sw+=v.w;}
+  for(const v of wings[wi]){const top=profile==='courtyard'&&v.role==='court'&&v.purpose!=='terrace'?true:nw===sw?r()<.5:nw<sw;(top?north:south).push(v);if(top)nw+=v.w;else sw+=v.w;}
   const nh=Math.max(0,...north.map(v=>v.h)),sh=Math.max(0,...south.map(v=>v.h)),ch=profile==='public'||profile==='courtyard'?4:3,cy=y+nh;
   const namedCount=Math.min(8,Math.ceil((corridors.length-ci)/(wings.length-wi))),length=Math.max(nw,sw,Math.max(4,namedCount*3));
   // Preserve all explicitly named corridors, without creating duplicate
@@ -1239,7 +1256,7 @@ function houseFurniturePlan(b,k,seed,p,components){
 const gardenCatalog={pond:[35,27],pavilion:[24,24],rock:[19,15],flower:[25,12],tree:[15,15],shrub:[12,12],fountain:[20,20],bench:[21,8]};
 function houseGardenPlan(b,seed,p){
  const {x,y,w,h}=b,cx=x+w/2,cy=y+h/2,items=[],paths=[],reserved=[],unit=Math.min(3,Math.min(w,h)/100),r=rng(seed+'/'+b.key+'/garden-plan-v1');
- const mode=['natural','formal','planted'][hash(seed+'/'+b.key+'/garden-style')%3],margin=Math.max(5,5*unit),lane=Math.max(2.5,Math.min(9*unit,w*.13,h*.13));
+ const mode=houseSpaceKind(b.node)==='terrace'?'terrace':['natural','formal','planted'][hash(seed+'/'+b.key+'/garden-style')%3],margin=Math.max(5,5*unit),lane=Math.max(2.5,Math.min(9*unit,w*.13,h*.13));
  if(b.role!=='court'||w<18||h<18)return {items,paths,reserved,mode,unit};
  const protect=(a,b,c,d,kind)=>{const l=Math.max(x,a),top=Math.max(y,b),rr=Math.min(x+w,c),bottom=Math.min(y+h,d);if(rr>l&&bottom>top)reserved.push({x:l,y:top,w:rr-l,h:bottom-top,kind});};
  protect(cx-lane,cy-lane,cx+lane,cy+lane,'center');
@@ -1252,7 +1269,7 @@ function houseGardenPlan(b,seed,p){
  if(b.node){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(b.node.n||'').length))),tw=Math.min(w-8,fs*Array.from(b.node.n||'').length+12),ly=y+h-Math.min(15,h*.22);
   protect(cx-tw/2,ly-fs*.86,cx+tw/2,ly-fs*.86+fs+5,'label');protect(x+w-17,y+3,x+w-3,y+17,'marker');}
  const words=[b.node?.n,b.node?.d,p.houseProfile].join(' '),dry=/无水|無水|没有水|沒有水|无池|無池|干旱|乾旱|枯山水|dry garden|no pond/i.test(words),water=!dry&&/池塘|水池|荷塘|莲池|蓮池|池苑|水榭|pond|water garden/i.test(words),fountain=!dry&&/喷泉|噴泉|fountain/i.test(words);
- const list=[...(water?['pond']:fountain?['fountain']:mode==='natural'&&!dry&&r()<.55?['pond']:[]),...(mode==='natural'?['rock','pavilion','tree','tree','flower','shrub','shrub']:mode==='formal'?['pavilion','flower','flower','tree','tree','bench','shrub']:['tree','tree','flower','flower','shrub','shrub','bench'])];
+ const list=houseSpaceKind(b.node)==='terrace'?['bench','flower','shrub','shrub']:[...(water?['pond']:fountain?['fountain']:mode==='natural'&&!dry&&r()<.55?['pond']:[]),...(mode==='natural'?['rock','pavilion','tree','tree','flower','shrub','shrub']:mode==='formal'?['pavilion','flower','flower','tree','tree','bench','shrub']:['tree','tree','flower','flower','shrub','shrub','bench'])];
  for(const kind of list){
   const [bw,bh]=gardenCatalog[kind],candidates=[];
   for(const factor of [1,.80,.64])for(const angle of [0,90]){
@@ -1309,7 +1326,7 @@ function houseComponents(p){
   const intervals=[];
   for(let i=0;i+1<marks.length;i++){const l=marks[i],h=marks[i+1],mid=(l+h)/2;if(h-l<.0001)continue;const owners=g.edges.filter(e=>mid>e.l&&mid<e.h).map(e=>e.b);if(!owners.length)continue;
    const door=g.doors.find(e=>mid>e.l&&mid<e.h&&owners.some(b=>b.key===e.d.a)&&(!e.d.b||owners.some(b=>b.key===e.d.b)));
-   const kind=owners.length===1?(owners[0].role==='court'?'court-edge':'exterior'):owners.some(b=>b.role==='court')&&owners.some(passage)?'colonnade':owners.every(passage)?'partition-open':'interior';
+   const kind=owners.length===1?(houseSpaceKind(owners[0].node)==='terrace'?'railing':owners[0].role==='court'?'court-edge':'exterior'):owners.some(b=>b.role==='court')&&owners.some(passage)?'colonnade':owners.every(passage)?'partition-open':'interior';
    intervals.push({v,c,l,h,kind,owners:owners.map(b=>b.key),door:door?.d||null,room:owners.find(b=>b.role==='room')||null,windowable:!door&&owners.some(b=>b.role==='room')&&(owners.length===1||owners.some(b=>b.role==='court'))});
   }
   for(const e of intervals){
@@ -1334,7 +1351,11 @@ function houseComponentArt(p,plan=houseComponents(p)){
  const palette=worldRenderer().houseStructure?.()||{exterior:'#756b57',interior:'#8b7b63',court:'#a2a78a',window:'#92a9a2',frame:'#87785f',column:'#a48b66'},f=v=>Math.round(v*1000)/1000;
  const path=(v,c,l,h)=>v?'M'+f(c)+' '+f(l)+'V'+f(h):'M'+f(l)+' '+f(c)+'H'+f(h);
  let art='<g class="pm-house-structure" pointer-events="none">';
- for(const w of plan.walls){const thick=w.kind==='exterior'?5.2:w.kind==='court-edge'?1.3:2.7,col=w.kind==='exterior'?palette.exterior:w.kind==='court-edge'?palette.court:palette.interior;art+='<g class="pm-house-wall pm-house-wall-'+w.kind+'">'+line(path(w.v,w.c,w.l,w.h),col,thick)+'</g>';}
+ for(const w of plan.walls){
+  if(w.kind==='railing'){const d=path(w.v,w.c,w.l,w.h),count=Math.min(40,Math.max(1,Math.ceil((w.h-w.l)/13)));art+='<g class="pm-house-railing">'+line(d,palette.frame,1.4);
+   for(let i=0;i<=count;i++){const at=w.l+(w.h-w.l)*i/count;art+='<circle cx="'+f(w.v?w.c:at)+'" cy="'+f(w.v?at:w.c)+'" r="1.7" fill="'+palette.frame+'"/>';}art+='</g>';continue;}
+  const thick=w.kind==='exterior'?5.2:w.kind==='court-edge'?1.3:2.7,col=w.kind==='exterior'?palette.exterior:w.kind==='court-edge'?palette.court:palette.interior;art+='<g class="pm-house-wall pm-house-wall-'+w.kind+'">'+line(path(w.v,w.c,w.l,w.h),col,thick)+'</g>';
+ }
  for(const w of plan.windows){
   const len=w.h-w.l,thick=w.kind==='exterior'?5.2:2.7,d=path(w.v,w.c,w.l,w.h);
   art+='<g class="pm-house-window">'+line(d,palette.frame,thick)+line(d,palette.window,Math.max(1,thick-1.8));
@@ -1358,7 +1379,7 @@ function paintHouse(m,p=housePlan(m)){
  s+='<g pointer-events="none" opacity=".15">'+p.rooms.map(b=>'<rect x="'+(b.x+2.5)+'" y="'+(b.y+4)+'" width="'+b.w+'" height="'+b.h+'" fill="#81715c"/>').join('')+'</g>';
  for(const b of p.rooms){
   const {x,y,w,h}=b,n=b.node,court=b.role==='court',pass=b.role==='corridor'||b.role==='gate',cx=x+w/2,cy=y+h/2;
-  const k=court?'garden':pass?'passage':n?roomStyle(n):'room';
+  const space=houseSpaceKind(n),k=space==='terrace'?'terrace':court?'garden':pass?'passage':n?roomStyle(n):'room';
   const palette=worldRenderer().housePalette?.(k,b.role)||{fill:court?'#d8dfc0':pass?'#eee4c9':'#e9d9b9',stroke:'#665943'},fill=palette.fill,stroke=palette.stroke;
   const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],clip='pm-plan-'+b.key;
   if(n)s+='<g class="room mapnode" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(n.n)+'" aria-pressed="false">';
@@ -1366,11 +1387,12 @@ function paintHouse(m,p=housePlan(m)){
   s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
   const floorArt=worldRenderer().houseFloor?.(b,k,seed,!dense);if(floorArt!==undefined)s+=floorArt;else if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#'+(palette.pattern||'wood')+')" opacity=".18"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
-  const style=court?'garden':pass?'passage':n?k:'room';
+  const style=court?k:pass?'passage':n?k:'room';
   s+='<g class="pm-scenery">';if(!dense&&!b.stair)s+=houseDetails(b,style,seed,p,components);
   else {s+='<g class="pm-room-simple">';if(!b.stair&&(court||!pass))s+=houseDetails(b,style,seed,p,components,false);
   s+='</g>';if(n)s+='<g class="pm-room-detail"></g>';}
   s+='</g></g>';
+  if(space==='doubleHeight'||space==='atrium'){const label=space==='doubleHeight'?'挑空意向':'室内中庭';if(w>48&&h>32)s+='<text class="pm-house-space-note" x="'+cx+'" y="'+(y+12)+'" text-anchor="middle" font-size="8" fill="#8a806a" pointer-events="none">'+label+'</text>';}
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
     s+='<rect class="pm-room-highlight" x="'+(x+2)+'" y="'+(y+2)+'" width="'+Math.max(0,w-4)+'" height="'+Math.max(0,h-4)+'" fill="none" stroke="#74866a" stroke-width="2.5"/><g class="pm-label" data-lw="'+tw+'" data-lh="'+(fs+5)+'" data-lx="'+cx+'" data-ly="'+(ly-fs*.86)+'"><rect class="pm-node-label" x="'+(cx-tw/2)+'" y="'+(ly-fs*.86)+'" width="'+tw+'" height="'+(fs+5)+'" rx="3" fill="#f8efda" stroke="#c5b493" stroke-width=".7"/><text class="roomlabel" x="'+cx+'" y="'+ly+'" text-anchor="middle" font-size="'+fs+'">'+esc(n.n)+'</text></g>';
     s+='<circle class="pm-current-dot" cx="'+(x+w-10)+'" cy="'+(y+10)+'" r="6" fill="#a05648" stroke="#f8f0dc" stroke-width="2"/>';
@@ -1700,11 +1722,42 @@ function updateLabelLayout(){
  const layout=labelLayout(items,W,H,band,layerPrefs.smart);
  for(const a of labelItems){const v=layout.get(a.id),g=paintedNodes.get(a.id),dx=v.dx/a.scale,dy=v.dy/a.scale,moved=v.show&&Math.abs(dx)+Math.abs(dy)>1;a.el.classList.toggle('pm-label-hidden',!v.show);a.el.setAttribute('transform','translate('+dx+' '+dy+')');g?.classList.toggle('pm-label-moved',moved);g?.classList.toggle('pm-label-suppressed',!v.show);const leader=g?.querySelector('.pm-label-leader');if(leader&&moved)leader.setAttribute('d','M0 13L'+dx+' '+(19+dy));}
 }
+// Resolve recorded endpoints through the current, derived room graph.
+// Routes are illustrative, not evidence of the exact path taken in the story.
+function houseTraceRoute(plans,from,to){
+ const index=new Map(),adj=new Map(),key=(f,k)=>String(f)+'/'+k;
+ const link=(a,b,d=null)=>{if(adj.has(a)&&adj.has(b)){adj.get(a).push({id:b,door:d});adj.get(b).push({id:a,door:d});}};
+ for(const [floor,p] of plans){for(const b of p.rooms){const id=key(floor,b.key);adj.set(id,[]);if(b.node)index.set(b.node.id,id);}}
+ for(const [floor,p] of plans){
+  for(const d of p.doors)if(d.b!==null)link(key(floor,d.a),key(floor,d.b),d);
+  if(p.houseCore)for(const n of p.houseFloorNeighbors||[])if(plans.get(n)?.houseCore&&String(floor)<String(n))link(key(floor,p.houseCore.key),key(n,plans.get(n).houseCore.key));
+ }
+ const start=index.get(from),end=index.get(to);if(!start||!end)return null;
+ const queue=[start],prev=new Map([[start,null]]);
+ for(let i=0;i<queue.length&&!prev.has(end);i++)for(const e of adj.get(queue[i])||[])if(!prev.has(e.id)){prev.set(e.id,{id:queue[i],door:e.door});queue.push(e.id);}
+ if(!prev.has(end))return null;
+ const ids=[],edges=[];for(let id=end;id!==start;){ids.push(id);const e=prev.get(id);edges.push(e.door);id=e.id;}ids.push(start);ids.reverse();edges.reverse();
+ const lookup=new Map();for(const [floor,p] of plans)for(const b of p.rooms)lookup.set(key(floor,b.key),{floor,point:[b.x+b.w/2,b.y+b.h/2]});
+ const chunks=[];let chunk=null;for(let i=0;i<ids.length;i++){
+  const a=lookup.get(ids[i]);if(!chunk||chunk.floor!==a.floor){chunk={floor:a.floor,points:[],transferIn:i>0,transferOut:false};chunks.push(chunk);}else if(edges[i-1])chunk.points.push([edges[i-1].x,edges[i-1].y]);
+  chunk.points.push(a.point);if(i+1<ids.length&&lookup.get(ids[i+1]).floor!==a.floor)chunk.transferOut=true;
+ }
+ return chunks;
+}
+function houseTracePlans(m,p){
+ const plans=new Map([[p.houseFloor??null,p]]);
+ if(p.houseCore)for(const [k,plan] of cachedHouseStack(m))if(!plans.has(k))plans.set(k,applyManualLayout(m,plan));
+ return plans;
+}
 function updateTrailLayer(){
  const g=svg.querySelector('#pm-trail-layer');if(!g||!paintedDisplay)return;const h=state.history||[],key=JSON.stringify([mapId,layerPrefs.trail,h.slice(-100).map(x=>[x.map,x.node])]);if(key===trailLayerKey)return;trailLayerKey=key;
  if(!layerPrefs.trail){g.replaceChildren();return;}
- const paths=[];for(let i=Math.max(1,h.length-99);i<h.length;i++){const a=h[i-1],b=h[i];if(a.map!==mapId||b.map!==mapId||a.node===b.node)continue;const p=paintedDisplay.byId.get(a.node),q=paintedDisplay.byId.get(b.node);if(p&&q)paths.push('M'+p.x+' '+p.y+'L'+q.x+' '+q.y);}
- g.innerHTML=paths.length?'<path d="'+paths.join(' ')+'" fill="none" stroke="#a05648" stroke-width="2.2" stroke-dasharray="3 5" opacity=".75" stroke-linecap="round"/>':'';
+ const paths=[],transfers=[],m=active(),house=m?.kind==='house',plans=house?houseTracePlans(m,paintedDisplay):null;
+ for(let i=Math.max(1,h.length-99);i<h.length;i++){const a=h[i-1],b=h[i];if(a.map!==mapId||b.map!==mapId||a.node===b.node)continue;
+  if(house){const route=houseTraceRoute(plans,a.node,b.node);if(!route)continue;for(const c of route.filter(c=>c.floor===(paintedDisplay.houseFloor??null))){if(c.points.length>1)paths.push('M'+c.points.map(v=>v.join(' ')).join('L'));if(c.transferIn)transfers.push(c.points[0]);if(c.transferOut)transfers.push(c.points.at(-1));}}
+  else{const p=paintedDisplay.byId.get(a.node),q=paintedDisplay.byId.get(b.node);if(p&&q)paths.push('M'+p.x+' '+p.y+'L'+q.x+' '+q.y);}
+ }
+ g.innerHTML=(paths.length?'<path d="'+paths.join(' ')+'" fill="none" stroke="#a05648" stroke-width="2.2" stroke-dasharray="3 5" opacity=".75" stroke-linecap="round" pointer-events="none"/>':'')+transfers.map(([x,y])=>'<circle class="pm-house-trail-transfer" cx="'+x+'" cy="'+y+'" r="4.2" stroke="#a05648" fill="#f4ead3" stroke-width="1.6" pointer-events="none"/>').join('');
 }
 function applyLayers(){for(const k of ['scenery','roads','inferred','human','labels','trail'])svg.classList.toggle('pm-no-'+k,!layerPrefs[k]);updateLabelLayout();updateTrailLayer();drawSceneryCanvas();}
 function initLayerControls(){

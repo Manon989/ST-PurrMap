@@ -1,10 +1,10 @@
 import {choosePreview} from './bridge.js';
-import {prefixes,stamp,same,reconcile,checkpoint,worldPath,clone,historyIndex,historySnapshot} from './timeline.js';
+import {prefixes,stamp,same,reconcile,checkpoint,worldPath,clone,historyIndex,historySnapshot,snapshotDigest,archiveIndex,archiveRead,archiveChange} from './timeline.js';
 // ST-PurrMap 0.5 — isolated map panel, chat-specific metadata.
 const KEY='purrmap_v02';
 const url=new URL('./map.html?embedded=1',import.meta.url).href;
 let panel=null,frame=null,openedChat=null,ready=false,visible=false,timer=null,writing=false,queued=false,autoReply=false,rev=null,lastReply=null;
-const J='purrmap_timeline_v04';
+const J='purrmap_timeline_v04',ARCHIVE='purrmap_chronicle_v01';
 const post=(data)=>{if(frame&&ready)frame.contentWindow.postMessage(data,location.origin)};
 function getLocation(c){try{const id=c.chat.length-1;if(id<0)return null;let data=globalThis.Mvu?.getMvuData?.({type:'message',message_id:id});return worldPath(data);}catch{return null;}}
 async function sync(reply=false){if(writing){queued=true;autoReply||=reply;return;}const c=ctx(),key=chatKey(c);if(!key||!c?.chatMetadata)return;const p=prefixes(c.chat),now=stamp(p),r=reconcile(c.chatMetadata[J],p,c.chatMetadata[KEY]);if(r.changed){c.chatMetadata[J]=r.journal;c.chatMetadata[KEY]=r.state;writing=true;try{await c.saveMetadata?.();}catch(e){console.warn('[PurrMap] rollback save',e)}finally{writing=false;}if(chatKey(ctx())!==key)return;}const changed=!same(rev,now);rev=now;if(frame&&openedChat===key&&ready){if(r.changed)post({type:'purrmap:load',state:r.state,stamp:now,rollback:true});else if(changed)post({type:'purrmap:revision',stamp:now});post({type:'purrmap:mvu',location:getLocation(c),stamp:now});if(reply&&!same(lastReply,now)){lastReply=now;post({type:'purrmap:new-reply'});}}notifyPreview();if(queued){queued=false;const a=autoReply;autoReply=false;schedule(a);}}
@@ -70,17 +70,29 @@ function selectRecent(rows,budget){const out=[];let length=0,complete=true;for(l
 let aiRunning=false;
 window.addEventListener('message',async e=>{
  if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin)return;
- const data=e.data;if(!['purrmap:collect','purrmap:generate','purrmap:history-index','purrmap:history-read'].includes(data?.type))return;
+ const data=e.data;if(!['purrmap:collect','purrmap:generate','purrmap:history-index','purrmap:history-read','purrmap:archive-index','purrmap:archive-read','purrmap:archive-change'].includes(data?.type))return;
  const c=ctx(),key=openedChat,current=frame;if(!key||chatKey(c)!==key)return;
  const reply=(ok,value)=>{if(frame===current&&openedChat===key&&chatKey(ctx())===key)current.contentWindow.postMessage({type:'purrmap:ai-result',id:data.id,ok,...(ok?{value}:{error:String(value)})},location.origin);};
  try{
+ if(['purrmap:archive-index','purrmap:archive-read','purrmap:archive-change'].includes(data.type)){
+  if(writing)throw Error('地图正在保存，请重新打开历史');
+  const p=prefixes(c.chat),now=stamp(p);if(!same(data.stamp,now))throw Error('剧情版本已变化，请重新打开历史');
+  const raw=c.chatMetadata[ARCHIVE];
+  if(data.type==='purrmap:archive-index'){reply(true,{stamp:now,...archiveIndex(raw,p)});return;}
+  if(data.type==='purrmap:archive-read'){const e=archiveRead(raw,data.archiveId);if(!e)throw Error('收藏不存在');reply(true,{stamp:now,selected:e.stamp,archiveId:e.id,state:e.state,digest:snapshotDigest(e.state)});return;}
+  if(typeof c.saveMetadata!=='function')throw Error('Metadata API unavailable');
+  const next=archiveChange(raw,data.action,data,c.chatMetadata[J],p,new Date().toISOString());
+  writing=true;c.chatMetadata[ARCHIVE]=next;
+  try{await c.saveMetadata();}catch(err){if(raw===undefined)delete c.chatMetadata[ARCHIVE];else c.chatMetadata[ARCHIVE]=raw;throw err;}finally{writing=false;if(queued){queued=false;const a=autoReply;autoReply=false;schedule(a);}}
+  reply(true,{stamp:now,...archiveIndex(next,p)});return;
+ }
  if(data.type==='purrmap:history-index'||data.type==='purrmap:history-read'){
   if(writing)throw Error('地图正在保存，请重新打开历史');
   const p=prefixes(c.chat),now=stamp(p);if(!same(data.stamp,now))throw Error('剧情版本已变化，请重新打开历史');
   const j=c.chatMetadata[J];
   if(data.type==='purrmap:history-index'){reply(true,{stamp:now,items:historyIndex(j,p)});return;}
   const snapshot=historySnapshot(j,p,data.wanted);if(!snapshot)throw Error('该历史检查点已经不存在或不属于当前剧情分支');
-  reply(true,{stamp:now,selected:data.wanted,state:snapshot});return;
+  reply(true,{stamp:now,selected:data.wanted,state:snapshot,digest:snapshotDigest(snapshot)});return;
  }
  if(data.type==='purrmap:collect'){
   const full=data.budget==='full',count=Math.max(1,Math.min(200,Math.floor(Number(data.count)||20))),chat=Array.isArray(c.chat)?c.chat:[];

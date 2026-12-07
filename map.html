@@ -135,6 +135,8 @@ function demoState(){const maps=copy(demoMaps);for(const [id,m] of Object.entrie
 function blankState(){return {version:2,worldpack:defaultWorldpack,root:'world',maps:{world:{name:'天下舆图',kind:'world',parent:null,parentNode:null,seed:'world',rankBudget:3,variationHistory:[],width:800,height:600,nodes:[],roads:[],current:null}},position:null,history:[]};}
 let quickReady=false;
 let revision=null,loaded=!embedded,panelVisible=true,needsRender=false,sourceRevision=null,collectedStamp=null,lastMvu=null,savePending=false,saveQueued=false;
+const COAST_MODES=['auto','inland','east','west','north','south','islands'];
+const GEO_DIRECTIONS={N:[0,-1],NE:[1,-1],E:[1,0],SE:[1,1],S:[0,1],SW:[-1,1],W:[-1,0],NW:[-1,-1]};
 let state=embedded||preview?blankState():demoState();if(!embedded&&!preview){try{const raw=localStorage.getItem(storageKey);if(raw)state=validate(JSON.parse(raw));}catch(e){console.warn(e)}}
 let mapId=state.root, mode='world', selected=null, zoom=1,tx=0,ty=0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const active=()=>state.maps[mapId]; const $=id=>document.getElementById(id); const note=s=>{$('notice').textContent=s;if($('pmSettings').open)$('pmSheetNotice').textContent=s;};
@@ -205,8 +207,6 @@ function nextVariation(m,previous,budget){const history=cleanVariationHistory(m.
 
 
 
-const COAST_MODES=['auto','inland','east','west','north','south','islands'];
-const GEO_DIRECTIONS={N:[0,-1],NE:[1,-1],E:[1,0],SE:[1,1],S:[0,1],SW:[-1,1],W:[-1,0],NW:[-1,-1]};
 function cleanGeoRelation(v,id,ids){return v&&typeof v.anchor==='string'&&v.anchor!==id&&ids.has(v.anchor)&&Object.hasOwn(GEO_DIRECTIONS,v.direction)?{anchor:v.anchor,direction:v.direction}:null;}
 function geoRelations(nodes){
  const ids=new Set(nodes.map(n=>n.id)),out=[],dirs={'东':'E','東':'E','西':'W','南':'S','北':'N','东北':'NE','東北':'NE','东南':'SE','東南':'SE','西北':'NW','西南':'SW'};
@@ -394,7 +394,7 @@ function coastMode(m){
  if(/西海岸|西部沿海|西临大海|西濒海/.test(text))return 'west';
  if(/北海岸|北部沿海|北临大海|北濒海/.test(text))return 'north';
  if(/南海岸|南部沿海|南临大海|南濒海/.test(text))return 'south';
- if(/东海岸|東海岸|海岸|沿海|濒海|瀕海|海岛|海島|海港|海峡|海峽|海湾|海灣|入海口|大海|海洋/.test(text))return 'east';
+ if(/东海岸|東海岸|海岸|沿海|濒海|瀕海|海岛|海島|海港|海峡|海峽|海湾|海灣|入海口|大海|海洋/.test(text)||m.nodes.some(n=>/水域/.test(n.t)&&/[海灣湾]$/.test(n.n)||/[岛島]$/.test(n.n)))return 'east';
  return 'inland';
 }
 function coastAt(data,W,H,x,y){
@@ -634,7 +634,7 @@ function paintTerrain(m,p,data){const key=JSON.stringify(p.nodes.map(n=>[n.id,n.
 let atlasArtCache=new WeakMap();
 function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embedded&&!preview&&backendEnabled&&data?.cityVersion===1){p=cityDisplay(p,data);base=paintNaturalCity(m,p,data);}else if(m.kind==='world'&&embedded&&!preview&&backendEnabled&&data?.terrainVersion===2){p=worldDisplay(m,p,data);p=applyManualLayout(m,p);base=paintTerrain(m,p,data);}else{base=atlasArtCache.get(p);if(base===undefined){base=m.kind==='city'?paintCityBase(m,p):paintWorldBase(m,p);atlasArtCache.set(p,base);}}p=applyManualLayout(m,p);const routes=m.kind==='world'&&embedded&&!preview&&backendEnabled&&data?.heightfield?terrainRoutePlan(m,p,data):null;
  const heritage=routes?worldRenderer().transportVignettes?.(m,p,data,routes)||'':'';
- const info=$('pmRouteNote');info.textContent=routes?'水系及道路走向为地形推演 · '+routes.recorded.length+' 条已记连通'+(routes.unresolved?' · '+routes.unresolved+' 条走向待核对（海岸图不画未解陆路）':'')+(routes.inferred.length?' · '+routes.inferred.length+' 条可选推演交通':''):'地形、补充空间与通行结构为示意';
+ const info=$('pmRouteNote');info.textContent=routes?'水系及道路走向为地形推演 · '+routes.recorded.length+' 条已记连通'+(routes.unresolved?' · '+routes.unresolved+' 条走向待核对'+(routes.coastal?'（未画未解陆路）':''):'')+(routes.inferred.length?' · '+routes.inferred.length+' 条可选推演交通':''):'地形、补充空间与通行结构为示意';
  pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-inferred-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'inferred'):'')+'</g><g class="pm-recorded-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'recorded'):atlasLinks(m,p))+'</g><g class="pm-human-scenery" pointer-events="none" aria-hidden="true">'+heritage+'</g>'+atlasLabels(m,p);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}

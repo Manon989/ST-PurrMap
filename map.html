@@ -528,7 +528,7 @@ function cityDisplay(p,data){
  }
  const out={...p,nodes,byId,regionalProfile:data.regionalProfile,cityWater:data.water,cityBridges:data.bridges};cityDisplayCache.set(data,{base:p,plan:out});return out;
 }
-function paintNaturalCity(m,p,data){const key=JSON.stringify(p.nodes.map(n=>[n.id,n.x,n.y]));const old=cityArtCache.get(data);if(old?.key===key)return old.svg;const s=worldRenderer().paintNaturalCity(m,p,data);cityArtCache.set(data,{key,svg:s});return s;}
+function paintNaturalCity(m,p,data){const key=JSON.stringify([artQuality,p.nodes.map(n=>[n.id,n.x,n.y,n.n,n.t,n.d])]);const old=cityArtCache.get(data);if(old?.key===key)return old.svg;const s=worldRenderer().paintNaturalCity(m,p,data);cityArtCache.set(data,{key,svg:s});return s;}
 function parseHouse(d){
  if(!d||d.version!==1||d.houseVersion!==1)throw Error('宅居协议无效');
  const num=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
@@ -646,6 +646,7 @@ function paintAtlas(m,p,overlay='',data=null){let base;if(m.kind==='city'&&embed
  const regionalData=m.kind==='world'&&data?.heightfield?{...data,climate:climateField(m,data)}:null;
  const heritage=routes?worldRenderer().transportVignettes?.(m,p,regionalData,routes)||'':'';
  const info=$('pmRouteNote');info.textContent=routes?'水系及道路走向为地形推演 · '+routes.recorded.length+' 条已记连通'+(routes.unresolved?' · '+routes.unresolved+' 条走向待核对'+(routes.coastal?'（未画未解陆路）':''):'')+(routes.inferred.length?' · '+routes.inferred.length+' 条可选推演交通':''):(p.regionalProfile?({river:'沿河街坊 · 河道与桥位为示意',port:'港城陆岸 · 海岸为示意',hill:'山地错落街坊 · 示意',dry:'干旱紧凑街坊 · 示意'}[p.regionalProfile]||'地形、补充空间与通行结构为示意'):'地形、补充空间与通行结构为示意');
+ if(m.kind==='city'&&data?.cityVersion===1&&worldRenderer().cityZonePlan){const z=worldRenderer().cityZonePlan(p,data),count=z.zones.filter(v=>v.source!==null).length;info.textContent+=' · '+count+' 处功能街坊推演'+(z.unmatched.length?' · '+z.unmatched.length+' 个地点未匹配街坊':'');}
  pendingScenery=artTone(base+overlay);return '<g class="pm-scenery">'+(rasterMatches(pendingScenery,p.W,p.H)?'':base+overlay)+'</g><g class="pm-inferred-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'inferred'):'')+'</g><g class="pm-recorded-roads" pointer-events="none">'+(routes?renderTerrainRoutes(routes,'recorded'):atlasLinks(m,p))+'</g><g class="pm-human-scenery" pointer-events="none" aria-hidden="true">'+heritage+'</g>'+atlasLabels(m,p,regionalData);}
 const houseFamilies=['合院','错落园居','折廊楼馆','双庭连院','独立亭阁','曲廊庭居'];
 function houseFamily(m){const match=String(m.seed||'').match(/:h([0-5])$/);return match?Number(match[1]):hash(String(m.seed||m.name))%houseFamilies.length;}

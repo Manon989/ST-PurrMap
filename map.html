@@ -586,7 +586,7 @@ function houseDetails(b,k,seed){
 }
 
 function paintHouse(m,p=housePlan(m)){
- const seed=m.seed||m.name;
+ const seed=m.seed||m.name,dense=p.rooms.length>48;
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
  if(!p.rooms.length)return s;
  // The building is composed of real adjoining floor regions, with no enclosing decorative rectangle.
@@ -601,8 +601,10 @@ function paintHouse(m,p=housePlan(m)){
   if(!court&&!pass)s+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+Math.max(0,w-6)+'" height="'+Math.max(0,h-6)+'" fill="url(#wood)" opacity=".30"/>';
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
   const style=n?k: ['study','hall','bed','store'][Math.floor(rng(seed+'/'+b.key+'/purpose')()*4)];
-  s+=houseDetails(b,style,seed);
-  s+='</g>'+inkOutline(pts,seed+'/'+b.key,stroke,cur||sel?3.4:court?1.8:3.2);
+  if(!dense||cur||sel)s+=houseDetails(b,style,seed);
+  else if(court){if(w>30&&h>30)s+=tree(cx,cy,Math.min(.8,w/70,h/70));}
+  else if(!pass&&w>27&&h>23){const fw=Math.min(w*.35,32),fh=Math.min(h*.23,18);s+='<rect x="'+(x+w*.13)+'" y="'+(y+h*.16)+'" width="'+fw+'" height="'+fh+'" rx="1" fill="#b49b79" stroke="#857252" stroke-width=".7"/><path d="M'+(x+w*.13)+' '+(y+h*.16+fh/2)+'h'+fw+'" fill="none" stroke="#e4d4b4" stroke-width=".7"/>';}
+  s+='</g>'+(dense?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+stroke+'" stroke-width="'+(cur||sel?2.6:court?1.5:2)+'"/>':inkOutline(pts,seed+'/'+b.key,stroke,cur||sel?3.4:court?1.8:3.2));
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);
     s+='<rect x="'+(cx-tw/2)+'" y="'+(ly-fs*.86)+'" width="'+tw+'" height="'+(fs+5)+'" rx="3" fill="#f8efda" stroke="'+(cur?'#a05648':sel?'#74866a':'#c5b493')+'" stroke-width="'+(cur?1.5:.7)+'"/><text class="roomlabel" x="'+cx+'" y="'+ly+'" text-anchor="middle" font-size="'+fs+'">'+esc(n.n)+'</text>';
     if(cur)s+='<circle cx="'+(x+w-10)+'" cy="'+(y+10)+'" r="6" fill="#a05648" stroke="#f8f0dc" stroke-width="2"/>';
@@ -611,7 +613,7 @@ function paintHouse(m,p=housePlan(m)){
   s+='</g>';
  }
  // Exterior window glyphs, no windows through a neighboring room.
- for(const b of p.rooms){if(b.role!=='room'||b.w<40||b.h<40)continue;
+ for(const b of p.rooms){if(b.role!=='room'||b.w<40||b.h<40||dense&&b.node?.id!==selected&&b.node?.id!==m.current)continue;
   const sides=[[b.x+b.w/2,b.y,false],[b.x+b.w/2,b.y+b.h,false],[b.x,b.y+b.h/2,true],[b.x+b.w,b.y+b.h/2,true]];
   for(const [x,y,v] of sides){
    const blocked=p.rooms.some(o=>o!==b&&(v?(o.x===x||o.x+o.w===x)&&y>=o.y-5&&y<=o.y+o.h+5:(o.y===y||o.y+o.h===y)&&x>=o.x-5&&x<=o.x+o.w+5));

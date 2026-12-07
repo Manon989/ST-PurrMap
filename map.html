@@ -1066,8 +1066,58 @@ function houseFurniturePlan(b,k,seed,p,components){
  }
  return {items,reserved,unit};
 }
+// Shared landscape geometry. No drawing style or story IDs in this plan.
+const gardenCatalog={pond:[35,27],pavilion:[24,24],rock:[19,15],flower:[25,12],tree:[15,15],shrub:[12,12],fountain:[20,20],bench:[21,8]};
+function houseGardenPlan(b,seed,p){
+ const {x,y,w,h}=b,cx=x+w/2,cy=y+h/2,items=[],paths=[],reserved=[],unit=Math.min(3,Math.min(w,h)/100),r=rng(seed+'/'+b.key+'/garden-plan-v1');
+ const mode=['natural','formal','planted'][hash(seed+'/'+b.key+'/garden-style')%3],margin=Math.max(5,5*unit),lane=Math.max(2.5,Math.min(9*unit,w*.13,h*.13));
+ if(b.role!=='court'||w<18||h<18)return {items,paths,reserved,mode,unit};
+ const protect=(a,b,c,d,kind)=>{const l=Math.max(x,a),top=Math.max(y,b),rr=Math.min(x+w,c),bottom=Math.min(y+h,d);if(rr>l&&bottom>top)reserved.push({x:l,y:top,w:rr-l,h:bottom-top,kind});};
+ protect(cx-lane,cy-lane,cx+lane,cy+lane,'center');
+ for(const d of p.doors.filter(d=>d.a===b.key||d.b===b.key)){
+  const th=Math.max(lane,Math.min(24,d.len*.62)/2+2);
+  const pts=d.v?[[d.x,d.y],[cx,d.y],[cx,cy]]:[[d.x,d.y],[d.x,cy],[cx,cy]];
+  for(let i=0;i<2;i++){const [a,b]=pts[i],[c,e]=pts[i+1],q=i===0?th:lane;protect(Math.min(a,c)-q,Math.min(b,e)-q,Math.max(a,c)+q,Math.max(b,e)+q,'path');}
+  paths.push({points:pts,width:lane*1.22});
+ }
+ if(b.node){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(b.node.n||'').length))),tw=Math.min(w-8,fs*Array.from(b.node.n||'').length+12),ly=y+h-Math.min(15,h*.22);
+  protect(cx-tw/2,ly-fs*.86,cx+tw/2,ly-fs*.86+fs+5,'label');protect(x+w-17,y+3,x+w-3,y+17,'marker');}
+ const words=[b.node?.n,b.node?.d,p.houseProfile].join(' '),dry=/无水|無水|没有水|沒有水|无池|無池|干旱|乾旱|枯山水|dry garden|no pond/i.test(words),water=!dry&&/池塘|水池|荷塘|莲池|蓮池|池苑|水榭|pond|water garden/i.test(words),fountain=!dry&&/喷泉|噴泉|fountain/i.test(words);
+ const list=[...(water?['pond']:fountain?['fountain']:mode==='natural'&&!dry&&r()<.55?['pond']:[]),...(mode==='natural'?['rock','pavilion','tree','tree','flower','shrub','shrub']:mode==='formal'?['pavilion','flower','flower','tree','tree','bench','shrub']:['tree','tree','flower','flower','shrub','shrub','bench'])];
+ for(const kind of list){
+  const [bw,bh]=gardenCatalog[kind],candidates=[];
+  for(const factor of [1,.80,.64])for(const angle of [0,90]){
+   const fw=(angle?bh:bw)*unit*factor,fh=(angle?bw:bh)*unit*factor;
+   if(fw>w-2*margin||fh>h-2*margin)continue;
+   for(let i=0;i<=6;i++)for(let j=0;j<=6;j++){
+    const a={kind,x:x+margin+(w-2*margin-fw)*i/6,y:y+margin+(h-2*margin-fh)*j/6,w:fw,h:fh,angle};
+    if(reserved.some(v=>furnitureOverlap(a,v,unit))||items.some(v=>furnitureOverlap(a,v,2*unit)))continue;
+    const ax=a.x+fw/2,ay=a.y+fh/2,edge=Math.min(a.x-x,a.y-y,x+w-a.x-fw,y+h-a.y-fh);
+    let cost=(1-factor)*30+r()*3+(kind==='tree'||kind==='shrub'?edge/unit*.8:Math.hypot(ax-cx,ay-cy)/unit*.08);
+    if(mode==='formal')cost+=Math.min(Math.abs(ax-(x+w*.23)),Math.abs(ax-(x+w*.77)),Math.abs(ay-(y+h*.23)),Math.abs(ay-(y+h*.77)))/unit*.5;
+    candidates.push({a,cost});
+   }
+  }
+  candidates.sort((a,b)=>a.cost-b.cost);if(candidates.length)items.push(candidates[0].a);
+ }
+ return {items,paths,reserved,mode,unit};
+}
+function houseGardenArt(b,seed,p,detail=true){
+ const plan=houseGardenPlan(b,seed,p),renderer=worldRenderer(),f=v=>Math.round(v*1000)/1000;
+ let a='<g class="pm-house-garden" data-garden-style="'+plan.mode+'" pointer-events="none">';
+ for(const path of plan.paths){
+  const pts=path.points,d='M'+pts.map(q=>q.map(f).join(' ')).join('L');
+  a+=renderer.gardenPath?.(d,path.width,detail)||'<path d="'+d+'" fill="none" stroke="#e8ddc3" stroke-width="'+f(path.width)+'" stroke-linejoin="round" stroke-linecap="round"/>';
+ }
+ for(const [i,v] of plan.items.entries()){
+  const body=renderer.gardenObject?.(v.kind,detail,hash(seed+'/'+b.key+'/'+i))||'<rect x="5" y="5" width="90" height="90" rx="12" fill="#a2af8b" stroke="#819174" stroke-width="2"/>';
+  a+='<g class="pm-garden-object pm-garden-'+v.kind+'" transform="translate('+f(v.x+v.w/2)+' '+f(v.y+v.h/2)+') rotate('+v.angle+') scale('+f((v.angle?v.h:v.w)/100)+' '+f((v.angle?v.w:v.h)/100)+') translate(-50 -50)">'+body+'</g>';
+ }
+ return a+'</g>';
+}
 function houseDetails(b,k,seed,p,components,detail=true){
  const renderer=worldRenderer();
+ if(b.role==='court'&&p)return houseGardenArt(b,seed,p,detail);
  if(b.role!=='room')return detail?renderer.houseDetails(b,k,seed):'';
  if(!p||!components)return '';
  const plan=houseFurniturePlan(b,k,seed,p,components),f=v=>Math.round(v*1000)/1000;
@@ -1148,8 +1198,7 @@ function paintHouse(m,p=housePlan(m)){
   s+='<defs><clipPath id="'+clip+'"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+Math.max(0,w-8)+'" height="'+Math.max(0,h-8)+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
   const style=court?'garden':pass?'passage':n?k:'room';
   s+='<g class="pm-scenery">';if(!dense)s+=houseDetails(b,style,seed,p,components);
-  else {s+='<g class="pm-room-simple">';if(court){if(w>30&&h>30)s+=tree(cx,cy,Math.min(.8,w/70,h/70));}
-  else if(!pass)s+=houseDetails(b,style,seed,p,components,false);
+  else {s+='<g class="pm-room-simple">';if(court||!pass)s+=houseDetails(b,style,seed,p,components,false);
   s+='</g>';if(n)s+='<g class="pm-room-detail"></g>';}
   s+='</g></g>';
   if(n){const fs=Math.max(9,Math.min(17,(w-12)/Math.max(2,Array.from(n.n).length))),tw=Math.min(w-8,fs*Array.from(n.n).length+12),ly=y+h- Math.min(15,h*.22);

@@ -224,12 +224,22 @@ function dwelling(seed,family,count){
  return {version:1,houseVersion:1,width:(x1-x0)*2,height:(y1-y0)*2,rooms:rooms.map(b=>({x:(b.x-x0)*2,y:(b.y-y0)*2,w:b.w*2,h:b.h*2,role:roles.indexOf(b.role)})),doors:doors.map(d=>({x:(d.x-x0)*2,y:(d.y-y0)*2,v:d.v,len:d.len*2,a:d.a,b:d.b}))};
 }
 
-export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local procedural relief; no AI or external requests.'};
+
+function artProfile(kind,data,seed){
+ // A separate deterministic stream: painting does not alter geometry or drainage.
+ let h=2166136261;for(const c of seed+'/'+kind+'/danqing-v1')h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
+ const r=()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296};
+ const variants=(items,max)=>items.map(()=>Math.floor(r()*max));
+ const profile=kind==='world'?{mountains:variants(data.mountains,4),forest:variants(data.forest,3)}:kind==='city'?{roofs:variants(data.buildings,4)}:{rooms:variants(data.rooms,4)};
+ return {...data,artVersion:1,art:profile};
+}
+
+export const info={id:'purrmap-engine',name:'PurrMap Engine',description:'Local terrain, city, dwelling and deterministic art profiles; no AI or external requests.'};
 const cache=new Map();let job=null;let stopped=false;
-if(!isMainThread){parentPort.postMessage(workerData.kind==='house'?dwelling(workerData.seed,workerData.family,workerData.count):workerData.kind==='city'?cityscape(workerData.seed,workerData.family,workerData.count):relief(workerData.seed,workerData.family,workerData.wet));}
+if(!isMainThread){const {kind,seed,family,count,wet}=workerData;const geometry=kind==='house'?dwelling(seed,family,count):kind==='city'?cityscape(seed,family,count):relief(seed,family,wet);parentPort.postMessage(artProfile(kind,geometry,seed));}
 export async function init(router){
  stopped=false;
- router.get('/status',(_req,res)=>res.json({version:'0.4.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth'],active:!!job}));
+ router.get('/status',(_req,res)=>res.json({version:'0.5.0',protocol:1,features:['relief','terrain-v2','hydrology','vegetation','city-v1','voronoi','house-v1','organic-growth','danqing-art-v1'],active:!!job}));
  const handle=kind=>async(req,res)=>{
   // Do not accept arbitrary file paths, source text, or cross-site requests.
   if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'same-origin only'});

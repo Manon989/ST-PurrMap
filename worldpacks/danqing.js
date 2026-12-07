@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.10.3',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.10.4',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -170,7 +170,7 @@ function miniature(kind,seed,style='classic'){
 }
 
 function mapSymbol(n){
- if(n.cityPalace)return '<g class="pm-city-palace-pin"><circle r="4.5" fill="#f4e5c1" stroke="#98734c" stroke-width="1.5"/><circle r="1.6" fill="#98734c"/></g>';
+ if(n.cityPalace||n.cityCompound)return '<g class="pm-city-palace-pin"><circle r="4.5" fill="#f4e5c1" stroke="#98734c" stroke-width="1.5"/><circle r="1.6" fill="#98734c"/></g>';
  if(n.cityCore)return '<g class="pm-city-imperial-symbol"><path d="M-27 12V-5L-21 -9H21L27 -5V12H5V5H-5V12Z" fill="#c5a87e" stroke="#8e7655" stroke-width="1"/><path d="M-18 -7L-9 -18L0 -21L9 -18L18 -7Z" fill="#9e7950" stroke="#7e6546" stroke-width="1"/><path d="M-13 -7V5H13V-7M-6 4V-4M6 4V-4" fill="#dfc8a3" stroke="#8e7655" stroke-width=".9"/><path d="M-23 -11L-15 -20L0 -29L15 -20L23 -11L18 -9H-18Z" fill="#a98955" stroke="#806746" stroke-width="1.2"/><path d="M-14 -16L0 -25L14 -16M-25 9H-7M7 9H25" fill="none" stroke="#ead5a7" stroke-width="1"/></g>';
  const kind=heritageKind(n);if(kind)return miniature(kind,String(n.artSeed||n.id||n.n||n.t),n.architectureStyle||'classic');
  const t=n.t||'',roof=(x,y,w,h)=>`<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-2" width="${w}" height="${h}" fill="#d8c4a0" stroke="#827459" stroke-width="1"/><path d="M${-w/2-5} 0Q${-w/3} -4 0 ${-w*.45}Q${w/3} -4 ${w/2+5} 0L${w/2+2} 3H${-w/2-2}Z" fill="#74866b" stroke="#52654f" stroke-width="1"/><path d="M-3 ${h-2}v-${h-5}h6v${h-5}" fill="#958363"/></g>`;
@@ -503,33 +503,66 @@ function cityZonePlan(p,data){
   if(best){z.role=best.role;z.source=best.n.id;}
  }
  const find=(x,y)=>zones.find(z=>inside(x,y,z.poly));
- // Reserve a precinct within the core's actual primary block. The core
- // itself may lie inside its own precinct; all other place markers stay clear.
- const core=nodes.find(n=>n.cityCore),coreZone=core&&zones.find(z=>primary.get(z.index)===core.id&&z.role==='palace');
- let palace=null;
- if(coreZone){
-  const z=coreZone,xs=z.poly.map(v=>v[0]),ys=z.poly.map(v=>v[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),points=[[core.x,core.y],[z.cx,z.cy]];
-  for(let j=1;j<=9;j++)for(let i=1;i<=9;i++)points.push([minX+(maxX-minX)*i/10,minY+(maxY-minY)*j/10]);
-  // A circle enclosing the entire rectangular palace plus eaves is
-  // required to fit inside the polygon with a road-edge clearance.
-  let best=-Infinity;
+ // A precinct may claim neighboring unassigned blocks, but only across
+ // removable minor lanes. Keep major roads, outer streets and other anchors.
+ const compounds=[],claimed=new Set(),removedRoads=new Set(),roadKey=(a,b)=>[a.join(','),b.join(',')].sort().join('|');
+ const edges=new Map(),roadIndex=new Map();
+ for(const [i,e] of data.roads.entries()){const a=[e.points[0]*sx,e.points[1]*sy],b=[e.points[2]*sx,e.points[3]*sy];roadIndex.set(roadKey(a,b),i);}
+ for(const z of zones)for(let i=0;i<z.poly.length;i++){const a=z.poly[i],b=z.poly[(i+1)%z.poly.length],key=roadKey(a,b);if(!edges.has(key))edges.set(key,{a,b,cells:[],road:roadIndex.get(key)});edges.get(key).cells.push(z.index);}
+ const neighbors=zones.map(()=>[]);
+ for(const e of edges.values())if(e.cells.length===2&&e.road!==undefined){const r=data.roads[e.road];if(!r.outer&&r.width<10){const [a,b]=e.cells;neighbors[a].push(b);neighbors[b].push(a);}}
+ // Check connectivity of every original road vertex component after
+ // removals; a whole internal vertex may disappear, never strand a road.
+ const components=skip=>{const adj=new Map();for(const [i,e] of data.roads.entries()){if(skip.has(i))continue;const a=e.points.slice(0,2).join(','),b=e.points.slice(2,4).join(',');if(!adj.has(a))adj.set(a,[]);if(!adj.has(b))adj.set(b,[]);adj.get(a).push(b);adj.get(b).push(a);}
+  const groups=new Map();let k=0;for(const a of adj.keys()){if(groups.has(a))continue;const queue=[a];groups.set(a,k);for(let j=0;j<queue.length;j++)for(const b of adj.get(queue[j]))if(!groups.has(b)){groups.set(b,k);queue.push(b);}k++;}return groups;};
+ const original=components(new Set());
+ const connected=skip=>{const map=components(skip),seen=new Map();for(const [v,k] of map){const o=original.get(v);if(seen.has(o)&&seen.get(o)!==k)return false;seen.set(o,k);}return true;};
+ const core=nodes.find(n=>n.cityCore);
+ const patrons=anchors.filter(a=>a.n===core||['estate','academy'].includes(a.role)&&!/王府区|王府區|城区|城區/.test(a.n.n||'')).slice(0,12);
+ function fit(n,role,indices){
+  const set=new Set(indices),boundary=[],internal=[];
+  for(const e of edges.values()){const count=e.cells.filter(i=>set.has(i)).length;if(count===1)boundary.push(e);else if(count===2){if(e.road===undefined||data.roads[e.road].outer||data.roads[e.road].width>=10)return null;internal.push(e.road);}}
+  if(indices.length>1&&(!internal.length||!connected(new Set([...removedRoads,...internal]))))return null;
+  const points=[[n.x,n.y]];
+  for(const i of indices){const z=zones[i],xs=z.poly.map(v=>v[0]),ys=z.poly.map(v=>v[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);points.push([z.cx,z.cy]);for(let j=1;j<=7;j++)for(let k=1;k<=7;k++)points.push([minX+(maxX-minX)*k/8,minY+(maxY-minY)*j/8]);}
+  for(const e of edges.values())if(internal.includes(e.road))points.push([(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2]);
+  let best=null,score=-Infinity;
   for(const [x,y] of points){
-   if(!inside(x,y,z.poly))continue;
-   let r=Math.min(75*span,Math.min(...z.poly.map((v,j)=>distance(x,y,v,z.poly[(j+1)%z.poly.length])))-6*span);
-   for(const n of nodes)if(n.id!==core.id)r=Math.min(r,Math.hypot(n.x-x,n.y-y)-21*span);
+   if(!indices.some(i=>inside(x,y,zones[i].poly))&&!internal.some(i=>{const a=data.roads[i].points;return distance(x,y,[a[0]*sx,a[1]*sy],[a[2]*sx,a[3]*sy])<.001;}))continue;
+   let r=Math.min((role==='palace'?118:76)*span,Math.min(...boundary.map(e=>distance(x,y,e.a,e.b)))-7*span);
+   for(const other of nodes)if(other.id!==n.id)r=Math.min(r,Math.hypot(other.x-x,other.y-y)-21*span);
+   for(const v of compounds)r=Math.min(r,Math.hypot(v.x-x,v.y-y)-v.r-4*span);
    if(data.water){const l=data.water[0]*sx,h=data.water[1]*sx;r=Math.min(r,x<=l?l-x:x>=h?x-h:0);}
-   if(r<11*span||Math.hypot(core.x-x,core.y-y)>r+15*span)continue;
-   const score=r-Math.hypot(core.x-x,core.y-y)*.23;
-   if(score>best){best=score;palace={id:core.id,index:z.index,x,y,r,width:r*1.08,height:r*1.48,courts:r>=32*span?3:r>=19*span?2:1};}
+   if(r<11*span||Math.hypot(n.x-x,n.y-y)>r+15*span)continue;
+   // At least one removed lane must actually pass through the new site.
+   if(indices.length>1&&!internal.some(i=>{const a=data.roads[i].points;return distance(x,y,[a[0]*sx,a[1]*sy],[a[2]*sx,a[3]*sy])<r*.48;}))continue;
+   const value=r-Math.hypot(n.x-x,n.y-y)*.23;
+   if(value>score){score=value;best={id:n.id,role,index:indices[0],indices:[...indices],internal:[...internal],x,y,r,width:r*1.08,height:r*1.48,courts:r>=32*span?3:r>=19*span?2:1,score:value};}
   }
+  return best;
  }
+ for(const {n,role} of patrons){
+  const z=zones.find(v=>primary.get(v.index)===n.id&&v.role===role);if(!z||claimed.has(z.index))continue;
+  let best=fit(n,role,[z.index]);
+  // On warped or split waterfront geometry keep single-block mode until
+  // irregular topology can be tested separately.
+  if(!data.water&&data.regionalProfile!=='hill'){
+   const may=i=>!claimed.has(i)&&(!primary.has(i)||primary.get(i)===n.id)&&(!zones[i].source||zones[i].source===n.id);
+   const options=neighbors[z.index].filter(may).sort((a,b)=>Math.hypot(zones[a].cx-n.x,zones[a].cy-n.y)-Math.hypot(zones[b].cx-n.x,zones[b].cy-n.y)).slice(0,5);
+   const sets=options.map(i=>[z.index,i]);
+   if(role==='palace')for(const i of options)for(const j of [...new Set([...neighbors[i],...neighbors[z.index]])].filter(j=>j!==i&&j!==z.index&&may(j)).slice(0,4))sets.push([z.index,i,j]);
+   for(const group of sets){const v=fit(n,role,group);if(v&&v.r>=(best?best.r*1.16:19*span)&&(!best||v.score>best.score+3*span))best=v;}
+  }
+  if(!best)continue;compounds.push(best);for(const i of best.indices){claimed.add(i);zones[i].role=role;zones[i].source=n.id;}for(const i of best.internal)removedRoads.add(i);
+ }
+ const palace=compounds.find(v=>v.role==='palace'&&v.id===core?.id)||null;
  // Choose inscribed decorative footprints, away from existing labels and
  // road edges. No need to add or alter any road or interactive node.
  for(const z of zones){
   const xs=z.poly.map(v=>v[0]),ys=z.poly.map(v=>v[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),points=[];
   for(let j=1;j<=5;j++)for(let i=1;i<=5;i++)points.push([minX+(maxX-minX)*i/6,minY+(maxY-minY)*j/6]);
   points.push([z.cx,z.cy]);z.lots=[];
-  const max=palace?.index===z.index?0:z.role==='market'?3:z.role==='residential'?2:1;
+  const max=claimed.has(z.index)?0:z.role==='market'?3:z.role==='residential'?2:1;
   for(let i=0;i<max;i++){let pick=null,best=0;for(const [x,y] of points){if(!inside(x,y,z.poly))continue;
    let clearance=Math.min(...z.poly.map((v,j)=>distance(x,y,v,z.poly[(j+1)%z.poly.length])))-5*span;
    for(const n of nodes)clearance=Math.min(clearance,Math.hypot(n.x-x,n.y-y)-25*span);
@@ -539,14 +572,14 @@ function cityZonePlan(p,data){
    if(!pick||best<10*span)break;z.lots.push(pick);
   }
  }
- return {zones,find,unmatched,palace};
+ return {zones,find,unmatched,palace,compounds,removedRoads:[...removedRoads]};
 }
 /* Imperial precinct drawn from its fitted dimensions, not an overlay
    that changes the street graph. Courtyards, gates and halls are illustrative. */
 function imperialPrecinct(v,seed){
  if(!v)return '';
  const q=getQuality(),r=rng(seed+'/palace/'+v.id),fmt=x=>Math.round(x*1000)/1000;
- const sc=v.height/100,w=v.width/sc,half=w/2,wall='#967b57',gold='#b99a60',dark='#8f7047',paper='#e9d6ae',brick='#b7a07a';
+ const sc=v.height/100,w=v.width/sc,half=w/2,role=v.role||'palace',wall=role==='palace'?'#967b57':'#827d64',gold=role==='palace'?'#b99a60':role==='academy'?'#7d927f':'#87927a',dark=role==='palace'?'#8f7047':'#65765f',paper='#e9d6ae',brick='#b7a07a';
  const rect=(x,y,w,h,fill,stroke=wall,sw=.7)=>'<rect x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(w)+'" height="'+fmt(h)+'" rx=".6" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
  const hall=(x,y,w,h,main=false)=>{
   const a=w/2,b=h/2;
@@ -557,7 +590,7 @@ function imperialPrecinct(v,seed){
   if(main)out+=rect(-3,b+1,6,2.5,'#e6d5b3',wall,.45);
   return out+'</g>';
  };
- let a='<g class="pm-imperial-precinct" data-courts="'+v.courts+'" transform="translate('+fmt(v.x)+' '+fmt(v.y)+') scale('+fmt(sc)+')">';
+ let a='<g class="'+(role==='palace'?'pm-imperial-precinct':'pm-large-compound pm-large-'+role)+'" data-blocks="'+(v.indices?.length||1)+'" data-courts="'+v.courts+'" transform="translate('+fmt(v.x)+' '+fmt(v.y)+') scale('+fmt(sc)+')">';
  a+=rect(-half,-50,w,100,'#dbc69c',wall,1.4)+rect(-half+2,-48,w-4,96,'#e6d4ae','#b7a27b',.65);
  a+=rect(-3,-43,6,88,'#f1e2bf','#d0b88c',.35);
  const rows=v.courts===3?[-32,-5,22]:v.courts===2?[-24,19]:[-12];
@@ -614,7 +647,7 @@ function paintNaturalCity(m,p,data){
  const colors={palace:'#ddc79e',estate:'#e1d2b1',office:'#d9ceb2',academy:'#d8d4b2',temple:'#e1d4ae',market:'#e3cfad',warehouse:'#d4c4a4',hunt:'#c8d1ac',garden:'#cbd5b2',burial:'#d2ccb3',plaza:'#e5d6b5',residential:'#dfd5b8'};
  for(const [i,b] of data.blocks.entries()){const z=plan.zones[i],fill=colors[z.role];s+='<path class="pm-city-zone pm-city-zone-'+z.role+'" d="'+path(b.points)+'Z" fill="'+fill+'" stroke="#baaa89" stroke-width=".7"/>';}
  // Shared borders are lanes; keep road decoration behind labels and buildings.
- for(const e of data.roads){const d=path(e.points),w=e.width*scale;s+=line(d,'#a99a7a',w+2)+line(d,'#f3ead2',w);}
+ for(const [i,e] of data.roads.entries()){if(plan.removedRoads.includes(i))continue;const d=path(e.points),w=e.width*scale;s+=line(d,'#a99a7a',w+2)+line(d,'#f3ead2',w);}
  for(const a of data.bridges||[]){const d=path(a);s+='<g class="pm-city-bridge">'+line(d,'#958467',10*scale+2)+line(d,'#e2d1ad',10*scale)+'</g>';}
  for(const [i,b] of data.buildings.entries()){const [x,y,w,h,angle,style]=b,px=x*sx,py=y*sy,z=plan.find(px,py);if(near(px,py,29)||z&&(!['residential','market'].includes(z.role)||z.lots.some(a=>Math.hypot(px-a.x,py-a.y)<a.r+Math.hypot(w,h)*scale/2+2)))continue;
   const bw=w*scale,bh=h*scale,theta=Math.atan2(Math.sin(angle*Math.PI/180)*sy,Math.cos(angle*Math.PI/180)*sx)*180/Math.PI;
@@ -622,7 +655,7 @@ function paintNaturalCity(m,p,data){
   else s+=paintedRoof(px,py,bw,bh,theta,style,data.art?.roofs[i]);
  }
  for(const z of plan.zones)for(const lot of z.lots)s+=cityZoneArt(z,lot,m.seed||m.name,profile);
- s+=imperialPrecinct(plan.palace,m.seed||m.name);
+ for(const v of plan.compounds)s+=imperialPrecinct(v,m.seed||m.name);
  return s+boundary.walls;
 }
 

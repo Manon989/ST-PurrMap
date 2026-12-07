@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const freezeTypes=Object.freeze({world:Object.freeze(['都城','州城','城镇','地区','山地','港口','村落','水域','其他']),city:Object.freeze(['城区','街市','居所','楼馆','城门','街道','园林','其他']),house:Object.freeze(['室内','户外','通道','其他'])});
-const pack=Object.freeze({id:'danqing',api:1,version:'1.5.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
+const pack=Object.freeze({id:'danqing',api:1,version:'1.6.0',title:'古风 · 丹青',defs:`<defs><pattern id="paper" width="36" height="31" patternUnits="userSpaceOnUse"><rect width="36" height="31" fill="#f0e7cf"/><path d="M2 6l9 1m8 16l7 -1m-5 -17l2 1m-18 17l4 1" stroke="#aa9a78" opacity=".14" stroke-width=".8"/></pattern><pattern id="wood" width="18" height="12" patternUnits="userSpaceOnUse"><rect width="18" height="12" fill="#d8c3a0"/><path d="M0 0H18M0 12H18M8 0v12" stroke="#927e61" opacity=".4" stroke-width=".8"/><path d="M2 4h5m4 4h6" stroke="#9f8c6c" opacity=".23"/></pattern><pattern id="tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d9d4b9"/><path d="M0 0H16V16" fill="none" stroke="#a9a58b" stroke-width=".7"/></pattern><filter id="shade" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#514b3a" flood-opacity=".22"/></filter><pattern id="pm-hatch-land" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-3 3L3 -3M0 9L9 0M6 12L12 6" stroke="#718064" stroke-width=".55" opacity=".65"/></pattern><pattern id="pm-hatch-water" width="13" height="8" patternUnits="userSpaceOnUse"><path d="M1 3q3 -2 7 0" stroke="#668d85" stroke-width=".7" fill="none"/></pattern></defs>`,levels:Object.freeze({world:'天下',city:'城中',house:'宅院'}),types:freezeTypes,themes:Object.freeze([{id:'qinglv',label:'青绿山水'},{id:'shuimo',label:'素墨'},{id:'qianjiang',label:'浅绛'},{id:'gujin',label:'古金'}].map(Object.freeze)),aliases:Object.freeze({"城鎮":"城镇","地區":"地区","城區":"城区","樓館":"楼馆","城門":"城门","園林":"园林","室內":"室内","戶外":"户外"}),roomRole(n,source='backend'){const text=n.n+' '+n.t;if(source==='local'){if(!/庭|园|園|池|户外|戶外|通道|廊|入口|门|門/.test(text))return 'room';return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':'corridor';}return /庭|园|園|池|户外|戶外/.test(text)?'court':/入口|门|門/.test(n.n)?'gate':/通道|廊/.test(text)?'corridor':'room';},hasWater(n){return /水域|港口|海岸|海岛|海島|江河|河流|湖泊|河口|江畔|湖畔|码头|碼頭/.test(n.n+' '+n.t);},
 create(api){
 const {rng,hash,line,atlasBlob,atlasPolygon,atlasCurve,inkOutline,getQuality}=api;
 const tree=(...args)=>paintedTree(...args),mountainMark=(...args)=>paintedMountain(...args);
@@ -57,7 +57,52 @@ function paintedRoof(x,y,w,h,theta,style,variant){
 }
 
 
+
+/* Seeded miniature architectural compounds; no new named places. */
+function heritageKind(n){
+ const name=String(n.n||''),t=String(n.t||'');
+ if(t==='都城')return 'capital';if(t==='州城')return 'prefecture';
+ if(/渡口|码头|碼頭|津渡$/.test(name))return 'ferry';
+ if(/关隘|關隘|关口|關口|关城|關城|[关關]$/.test(name))return 'pass';
+ if(/驿站|驛站|驿馆|驛館|[驿驛]$/.test(name))return 'post';
+ if(/(?:寺|庙|廟|道观|道觀|禅院|禪院)$/.test(name))return 'temple';
+ if(/塔$/.test(name))return 'pagoda';
+ if(/[桥橋]$/.test(name))return 'bridge';
+ if(/港口/.test(t))return 'harbor';if(/村落/.test(t))return 'village';if(/城镇|城鎮/.test(t))return 'town';
+ return '';
+}
+function miniature(kind,seed){
+ const r=rng(seed+'/miniature'),q=getQuality(),f=v=>Math.round(v*10)/10;
+ const colors=[['#778b75','#506b58'],['#879487','#5d7268'],['#a18e72','#746a56'],['#8e9c7d','#61775b']],pal=colors[Math.floor(r()*colors.length)];
+ const house=(x,y,w,h,style=0)=>{
+  const a=w/2,b=-h*.7,c=h*.3,peak=b-w*(style===1?.34:.46),off=style===2?w*.12:0;
+  let s='<g transform="translate('+f(x)+' '+f(y)+')"><path d="M'+f(-a)+' '+f(b)+'H'+f(a)+'V'+f(c)+'H'+f(-a)+'Z" fill="#d9c7a3" stroke="#766950" stroke-width=".65"/><path d="M'+f(a)+' '+f(b)+'l'+f(w*.18)+' -2V'+f(c-2)+'l'+f(-w*.18)+' 2Z" fill="#b9aa88" stroke="#766950" stroke-width=".5"/><path d="M'+f(-a-2)+' '+f(b+1)+'Q'+f(-a*.52)+' '+f(b-w*.08)+' '+f(off)+' '+f(peak)+'Q'+f(a*.5)+' '+f(b-w*.08)+' '+f(a+2)+' '+f(b+1)+'L'+f(a)+' '+f(b+3)+'H'+f(-a)+'Z" fill="'+pal[0]+'" stroke="'+pal[1]+'" stroke-width=".8"/><path d="M'+f(off)+' '+f(peak)+'Q'+f(a*.48)+' '+f(b-w*.08)+' '+f(a+2)+' '+f(b+1)+'L'+f(a)+' '+f(b+3)+'L'+f(off)+' '+f(b+1)+'Z" fill="'+pal[1]+'" opacity=".65"/><path d="M-1.8 '+f(c)+'V'+f(c-h*.51)+'h3.6V'+f(c)+'" fill="#8c795e"/>';
+  if(q!=='light'&&w>9)s+='<path d="M'+f(-a*.63)+' '+f(b+4)+'v'+f(h*.29)+'M'+f(a*.63)+' '+f(b+4)+'v'+f(h*.29)+'" stroke="#998365" stroke-width="1.3"/>';
+  if(q==='fine')s+='<path d="M'+f(-a)+' '+f(b+1)+'Q'+f(-a*.5)+' '+f(peak+3)+' '+f(off)+' '+f(peak)+'M'+f(off)+' '+f(peak)+'Q'+f(a*.26)+' '+f(peak+4)+' '+f(a*.75)+' '+f(b+1)+'" stroke="#d8d9b4" stroke-width=".5" fill="none"/>';
+  return s+'</g>';
+ };
+ const fence=(w,h)=>'<path d="M'+(-w/2)+' 14V'+(14-h)+'L0 '+(10-h)+'L'+w/2+' '+(14-h)+'V14H5V8H-5V14Z" fill="#c8ba97" stroke="#807359" stroke-width=".8"/><path d="M'+(-w/2)+' '+(14-h)+'v-3m7 3v-3m7 3v-3m7 3v-3M'+(w/2-14)+' '+(14-h)+'v-3m7 3v-3m7 3v-3" stroke="#807359" stroke-width="1.2"/>';
+ const boat=(x,y)=>'<g transform="translate('+x+' '+y+')"><path d="M-8 0H9L5 4H-5Z" fill="#a38966" stroke="#7b6c51" stroke-width=".7"/><path d="M0 0V-10L5 -1Z" fill="#eee1bf" stroke="#9a8a6c" stroke-width=".55"/></g>';
+ let out='<ellipse cx="0" cy="12" rx="27" ry="5" fill="#a89d78" opacity=".16"/>';
+ if(kind==='capital'||kind==='prefecture'){
+  const big=kind==='capital';out+=house(-15,-7,11,12)+house(15,-7,11,12)+house(0,-12,big?23:18,big?18:15,1)+house(-9,3,11,9,2)+house(11,2,12,10)+fence(big?54:46,13)+house(0,0,big?17:14,12,1);
+ }else if(kind==='town'||kind==='village'||kind==='post'){
+  const num=kind==='town'?5:kind==='village'?3+Math.floor(r()*2):2,bs=[];
+  for(let i=0;i<num;i++)bs.push({x:(i-(num-1)/2)*10+(r()-.5)*4,y:(r()-.5)*12,w:9+r()*6,h:7+r()*7});
+  bs.sort((a,b)=>a.y-b.y);out+=bs.map(a=>house(a.x,a.y,a.w,a.h,Math.floor(r()*3))).join('');
+  if(kind==='post')out+='<path d="M13 11V-11H22V-4H13" fill="#c5a77f" stroke="#8d795a" stroke-width=".7"/>';
+  if(kind==='village')out+='<path d="M-24 12H-10M-23 15H-9M13 13H25M14 16H26" stroke="#9f9f74" stroke-width=".9"/>';
+ }else if(kind==='ferry'||kind==='harbor'){
+  out='<path d="M-27 7Q-18 2 -9 7T9 7T27 7M-23 15Q-15 11 -7 15T9 15T25 15" stroke="#80a49c" stroke-width="1.4" fill="none"/>'+house(-12,-6,14,11,1)+'<path d="M-17 3H-4V12H-17ZM-17 6H-4M-13 3V12M-8 3V12" fill="#b8a183" stroke="#8a7758" stroke-width=".7"/>'+boat(12,9)+(kind==='harbor'?boat(21,-3):'');
+ }else if(kind==='pass')out+=fence(49,15)+house(0,-8,19,15,1)+'<path d="M-24 13L-21 -5M24 13L21 -5" stroke="#88795d" stroke-width="1.6"/>';
+ else if(kind==='temple')out+=house(-18,3,11,9)+house(18,3,11,9)+house(0,-10,22,16,1)+house(0,6,18,11,1);
+ else if(kind==='pagoda'){for(let j=0;j<3;j++)out+=house(0,10-j*10,15-j*4,7,1);out+='<path d="M0 -29V-34" stroke="#8b7958" stroke-width="1.1"/>';}
+ else if(kind==='bridge')out='<path d="M-28 8Q-16 3 -4 8T20 8M-26 13Q-14 9 -2 13T22 13" stroke="#80a49c" stroke-width="1.3" fill="none"/><path d="M-24 12Q0 -24 24 12L19 14Q0 -13 -19 14Z" fill="#c4b79a" stroke="#877759" stroke-width="1"/><path d="M-25 9Q0 -29 25 9M-15 -1l3 5M0 -10v6M15 -1l-3 5" fill="none" stroke="#8c7d62" stroke-width=".9"/>';
+ return '<g class="pm-miniature-'+kind+'">'+out+'</g>';
+}
+
 function mapSymbol(n){
+ const kind=heritageKind(n);if(kind)return miniature(kind,String(n.artSeed||n.id||n.n||n.t));
  const t=n.t||'',roof=(x,y,w,h)=>`<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-2" width="${w}" height="${h}" fill="#d8c4a0" stroke="#827459" stroke-width="1"/><path d="M${-w/2-5} 0Q${-w/3} -4 0 ${-w*.45}Q${w/3} -4 ${w/2+5} 0L${w/2+2} 3H${-w/2-2}Z" fill="#74866b" stroke="#52654f" stroke-width="1"/><path d="M-3 ${h-2}v-${h-5}h6v${h-5}" fill="#958363"/></g>`;
  if(t==='都城')return `<rect x="-23" y="-9" width="46" height="24" rx="2" fill="#c5b99a" stroke="#746b53"/><path d="M-23 -7v-5h6v5h6v-5h6v5m10 0v-5h6v5h6v-5h6v5" stroke="#746b53" stroke-width="2" fill="none"/>`+roof(0,-10,20,22)+roof(-17,1,9,10)+roof(17,1,9,10);
  if(t==='州城')return '<path d="M-25 15V-5L0 -15 25 -5V15Z" fill="#d6c7a4" stroke="#8b8063" stroke-width="1"/>'+roof(-14,1,11,10)+roof(0,-10,21,22)+roof(15,2,12,11);

@@ -707,6 +707,17 @@ function houseDetails(b,k,seed){
  return out+'</g>';
 }
 
+function houseWindows(b,p){let s='';if(b.role!=='room'||b.w<40||b.h<40)return s;
+  const sides=[[b.x+b.w/2,b.y,false],[b.x+b.w/2,b.y+b.h,false],[b.x,b.y+b.h/2,true],[b.x+b.w,b.y+b.h/2,true]];
+  for(const [x,y,v] of sides){
+   const blocked=p.rooms.some(o=>o!==b&&(v?(o.x===x||o.x+o.w===x)&&y>=o.y-5&&y<=o.y+o.h+5:(o.y===y||o.y+o.h===y)&&x>=o.x-5&&x<=o.x+o.w+5));
+   if(blocked||p.doors.some(d=>Math.hypot(d.x-x,d.y-y)<26))continue;
+   const len=Math.min(28,(v?b.h:b.w)*.36),d=v?'M'+x+' '+(y-len/2)+'v'+len:'M'+(x-len/2)+' '+y+'h'+len;
+   s+=line(d,'#f1e7cc',5)+line(d,'#9c9478',1.1);
+   for(let j=-1;j<=1;j++){const q=j*len/3;s+=line(v?'M'+(x-3)+' '+(y+q)+'h6':'M'+(x+q)+' '+(y-3)+'v6','#8c8065',.9);}
+  }
+ return s;
+}
 function paintHouse(m,p=housePlan(m)){
  const seed=m.seed||m.name,dense=p.rooms.length>(artQuality==='light'?12:artQuality==='fine'?64:48);
  let s='<rect width="'+p.W+'" height="'+p.H+'" fill="url(#paper)"/>';
@@ -735,17 +746,8 @@ function paintHouse(m,p=housePlan(m)){
 
   s+='</g>';
  }
- // Exterior window glyphs, no windows through a neighboring room.
- for(const b of p.rooms){if(b.role!=='room'||b.w<40||b.h<40||dense)continue;
-  const sides=[[b.x+b.w/2,b.y,false],[b.x+b.w/2,b.y+b.h,false],[b.x,b.y+b.h/2,true],[b.x+b.w,b.y+b.h/2,true]];
-  for(const [x,y,v] of sides){
-   const blocked=p.rooms.some(o=>o!==b&&(v?(o.x===x||o.x+o.w===x)&&y>=o.y-5&&y<=o.y+o.h+5:(o.y===y||o.y+o.h===y)&&x>=o.x-5&&x<=o.x+o.w+5));
-   if(blocked||p.doors.some(d=>Math.hypot(d.x-x,d.y-y)<26))continue;
-   const len=Math.min(28,(v?b.h:b.w)*.36),d=v?'M'+x+' '+(y-len/2)+'v'+len:'M'+(x-len/2)+' '+y+'h'+len;
-   s+=line(d,'#f1e7cc',5)+line(d,'#9c9478',1.1);
-   for(let j=-1;j<=1;j++){const q=j*len/3;s+=line(v?'M'+(x-3)+' '+(y+q)+'h6':'M'+(x+q)+' '+(y-3)+'v6','#8c8065',.9);}
-  }
- }
+ // Exterior windows for ordinary maps; dense maps populate active windows separately.
+ if(!dense)for(const b of p.rooms)s+=houseWindows(b,p);
  // Highlight only recorded connections along the generated circulation graph.
  const edges=new Map(p.rooms.map(b=>[b.key,[]])),byKey=new Map(p.rooms.map(b=>[b.key,b]));
  for(const d of p.doors)if(d.b){edges.get(d.a).push([d.b,d]);edges.get(d.b).push([d.a,d]);}
@@ -763,6 +765,7 @@ function paintHouse(m,p=housePlan(m)){
  for(const d of p.doors){const l=Math.min(19,d.len*.55),a=d.v?'M'+d.x+' '+(d.y-l/2)+'v'+l:'M'+(d.x-l/2)+' '+d.y+'h'+l;
   s+=line(a,'#f4e9cd',6)+line(d.v?'M'+d.x+' '+(d.y-l/2)+'h'+l:'M'+(d.x-l/2)+' '+d.y+'v'+l,'#9d8967',1.1);
  }
+ if(dense)s+='<g id="pm-active-windows" pointer-events="none"></g>';
  return s;
 }
 
@@ -775,15 +778,17 @@ $('engineCopy').onclick=async()=>{const field=$('engineCommand');try{await navig
 $('engineEnabled').onchange=()=>{backendEnabled=$('engineEnabled').checked;render();};
 $('engineRetry').onclick=()=>{if(!['world','city','house'].includes(active()?.kind))return;backendUnavailable.delete(active().kind);backendResults.delete(enginePlan(active()));render();};
 
-let paintedKey=null,paintedPlan=null,paintedData=null,paintedNodes=new Map(),paintedRooms=new Map(),paintedSelection=null,paintedCurrent=null,lastDetail=null,lastTrailKey=null;
+let paintedKey=null,paintedPlan=null,paintedData=null,paintedViewKey=null,paintedNodes=new Map(),paintedRooms=new Map(),paintedDisplay=null,paintedSelection=null,paintedCurrent=null,lastDetail=null,lastTrailKey=null;
 function effectivePlan(m,p,data){if(!data)return p;if(m.kind==='city'&&data.cityVersion===1)return cityDisplay(p,data);if(m.kind==='house'&&data.houseVersion===1)return houseDisplay(m,p,data);return p;}
 function updateMapSelection(m,force=false){
+ const changed=force||paintedSelection!==selected||paintedCurrent!==m.current;if(!changed)return;
  const ids=force?new Set([selected,m.current]):new Set([paintedSelection,paintedCurrent,selected,m.current]);
  for(const id of ids){const g=paintedNodes.get(id);if(!g)continue;const sel=id===selected,cur=id===m.current,was=g.classList.contains('pm-selected')||g.classList.contains('pm-current');
   g.classList.toggle('pm-selected',sel);g.classList.toggle('pm-current',cur);g.setAttribute('aria-pressed',String(sel));
   const detail=g.querySelector('.pm-room-detail'),b=paintedRooms.get(id);
   if(detail&&b){if((sel||cur)&&(!was||!detail.hasChildNodes())){const style=b.role==='court'?'garden':b.role==='corridor'||b.role==='gate'?'passage':roomStyle(b.node);detail.innerHTML=artTone(houseDetails(b,style,m.seed||m.name));}else if(!sel&&!cur&&detail.hasChildNodes())detail.replaceChildren();}
  }
+ const windows=svg.querySelector('#pm-active-windows');if(windows&&paintedDisplay)windows.innerHTML=artTone([...new Set([selected,m.current])].map(id=>paintedRooms.get(id)).filter(Boolean).map(b=>houseWindows(b,paintedDisplay)).join(''));
  paintedSelection=selected;paintedCurrent=m.current;
 }
 function renderScene(m,p,overlay,data){
@@ -791,7 +796,7 @@ function renderScene(m,p,overlay,data){
  return m.kind==='house'?paintHouse(m,effectivePlan(m,p,data)):paintAtlas(m,p,overlay,data);
 }
 function render(){
- syncPosition();const m=active();if(!m)return;mode=m.kind;const plan=enginePlan(m);W=plan.W;H=plan.H;clamp();
+ syncPosition();const m=active();if(!m)return;if(selected&&!m.nodes.some(n=>n.id===selected))selected=m.current||m.nodes[0]?.id||null;mode=m.kind;const plan=enginePlan(m);W=plan.W;H=plan.H;clamp();
  let overlay='';if(m.nodes.length)overlay=backendInk(m,plan);else{$('engineStatus').textContent='等待地点资料 · 无模型请求';$('engineRetry').hidden=true;}
  const data=embedded&&!preview&&backendEnabled?backendResults.get(plan)?.data||null:null;
  const key=JSON.stringify([mapId,m.name,m.roads,artTheme,artQuality,overlay]);
@@ -799,8 +804,8 @@ function render(){
  if(changed){
   const focused=svg.contains(document.activeElement)?document.activeElement?.dataset?.id:null;
   svg.innerHTML=artTone(defs+'<g id="art">'+renderScene(m,plan,overlay,data)+border()+'</g>');
-  paintedKey=key;paintedPlan=plan;paintedData=data;paintedNodes=new Map([...svg.querySelectorAll('.mapnode[data-id]')].map(g=>[g.dataset.id,g]));
-  const display=effectivePlan(m,plan,data);paintedRooms=new Map((display.rooms||[]).filter(b=>b.node).map(b=>[b.node.id,b]));
+  paintedKey=key;paintedPlan=plan;paintedData=data;paintedViewKey=viewKey(mapId,m);paintedNodes=new Map([...svg.querySelectorAll('.mapnode[data-id]')].map(g=>[g.dataset.id,g]));
+  const display=effectivePlan(m,plan,data);paintedDisplay=display;paintedRooms=new Map((display.rooms||[]).filter(b=>b.node).map(b=>[b.node.id,b]));
   if(focused)paintedNodes.get(focused)?.focus({preventScroll:true});
  }
  updateMapSelection(m,changed);
@@ -814,8 +819,8 @@ function render(){
 function detail(){let m=active(),n=m.nodes.find(n=>n.id===selected);if(preview){$('info').textContent=n?n.n+(n.d?' · '+n.d:''):m.name;return;}$('info').innerHTML=n?`<small>${n.id===m.current?'当前所在 · ':''}${esc(typeLabel(n.t))}</small><h2>${esc(n.n)}</h2><p>${esc(n.d)||'尚无地志'}</p>${n.next?'<button id="enter">展开下级舆图 →</button>':''}<button id="setpos">设为人物所在</button><button id="move">调整相对位置</button><button id="remove">移除地点</button>${m.parent?'<button id="back">← 返回上级</button>':''}`:`<small>尚未选取地点</small><h2>${esc(m.name)}</h2><p>可新增地点，或汇入既有地图。宅院的补充房间、门廊及几何布局为本地示意，不新增剧情地点。</p>${m.parent?'<button id="back">← 返回上级</button>':''}`;$('enter')?.addEventListener('click',()=>switchMap(n.next));$('back')?.addEventListener('click',()=>switchMap(m.parent));$('setpos')?.addEventListener('click',setPosition);$('remove')?.addEventListener('click',()=>{if(n.next){note('有下级地图的地点不能直接移除');return}if(!confirm('移除此地点？'))return;m.nodes=m.nodes.filter(x=>x.id!==n.id);m.roads=m.roads.filter(r=>!r.includes(n.id));if(state.position?.map===mapId&&state.position.node===n.id)state.position=null;state.history=state.history.filter(h=>h.map!==mapId||h.node!==n.id);selected=m.nodes[0]?.id||null;save();render()});$('move')?.addEventListener('click',()=>{const v=prompt('输入新座标 x, y（例如 300,200）',`${Math.round(n.x)},${Math.round(n.y)}`);if(v===null)return;const a=v.split(/[,，]/).map(Number);if(a.length!==2||a.some(x=>!Number.isFinite(x))||a[0]<90||a[1]<90||a[0]>4600||a[1]>3400){note('座标无效');return}n.x=a[0];n.y=a[1];resizeMap(m,n);save();render()});for(const id of ['edit','child','link'])$(id).disabled=!n;}
 const viewMemory=new Map();
 function viewKey(id,m){return JSON.stringify([id,m?.seed,m?.kind]);}
-function rememberView(){const m=active();if(!m)return;const key=viewKey(mapId,m);viewMemory.delete(key);viewMemory.set(key,{zoom,tx,ty,selected});while(viewMemory.size>40)viewMemory.delete(viewMemory.keys().next().value);}
-function switchMap(m){if(!state.maps[m])return;if(m!==mapId)rememberView();mapId=m;syncPosition();const v=viewMemory.get(viewKey(m,active()));selected=v&&active().nodes.some(n=>n.id===v.selected)?v.selected:active().current||active().nodes[0]?.id||null;zoom=v?.zoom||1;tx=v?.tx||0;ty=v?.ty||0;render()}
+function rememberView(){const m=active();if(!m)return;const key=viewKey(mapId,m);if(paintedViewKey!==key)return;viewMemory.delete(key);viewMemory.set(key,{zoom,tx,ty,selected});while(viewMemory.size>40)viewMemory.delete(viewMemory.keys().next().value);}
+function switchMap(m){if(!state.maps[m])return;const key=viewKey(m,state.maps[m]);if(m===mapId&&paintedViewKey===key){render();return;}if(m!==mapId)rememberView();mapId=m;syncPosition();const v=viewMemory.get(key);selected=v&&active().nodes.some(n=>n.id===v.selected)?v.selected:active().current||active().nodes[0]?.id||null;zoom=v?.zoom||1;tx=v?.tx||0;ty=v?.ty||0;render()}
 function selectKind(kind){let m=active();if(m.kind===kind)return;let id=mapId;while(id){if(state.maps[id].kind===kind){switchMap(id);return}id=state.maps[id].parent;}let child=m.nodes.find(n=>n.id===selected)?.next;if(child&&state.maps[child].kind===kind){switchMap(child);return}let choices=Object.entries(state.maps).filter(([id,m])=>m.kind===kind);if(choices.length===1){switchMap(choices[0][0]);return}if(choices.length){let name=prompt('选择地图（输入完整名称）：\n'+choices.map(([id,m])=>m.name).join('\n'));let found=choices.find(([id,m])=>m.name===name);if(found)switchMap(found[0]);return}note('请先在选中地点建立下级地图。')}
 function resizeMap(m,n){m.width=Math.max(m.width||800,Math.ceil((n.x+120)/800)*800);m.height=Math.max(m.height||600,Math.ceil((n.y+120)/600)*600)}
 function place(m,anchor,dir,allowApprox=false){
@@ -853,8 +858,8 @@ function openForm(edit){editing=edit;let m=active(),n=edit?m.nodes.find(n=>n.id=
 $('add').onclick=()=>openForm(false);$('edit').onclick=()=>openForm(true);$('cancelForm').onclick=()=>$('formDialog').close();$('placeForm').onsubmit=e=>{e.preventDefault();let m=active(),name=$('pName').value.trim();if(!name)return;if(m.nodes.some(n=>n.n===name&&(!editing||n.id!==selected))){note('同一地图已有此名称');$('formDialog').close();return}try{if(editing){Object.assign(m.nodes.find(n=>n.id===selected),{n:name,t:$('pType').value,d:$('pDesc').value})}else{let a=m.nodes.find(n=>n.id===$('pAnchor').value),p=place(m,a,$('pDirection').value),n={id:uid(),n:name,t:$('pType').value,d:$('pDesc').value,...p,w:150,h:125};m.nodes.push(n);if(a&&$('pRoad').checked)m.roads.push([a.id,n.id]);resizeMap(m,n);selected=n.id;}save();$('formDialog').close();render();note('已保存地点；旧座标保持不变')}catch(e){$('formDialog').close();note(e.message)}};
 $('link').onclick=()=>{let m=active(),n=m.nodes.find(n=>n.id===selected);let v=prompt('输入连接地点的完整名称：\n'+m.nodes.filter(x=>x.id!==selected).map(x=>x.n).join('、'));if(v===null)return;let a=m.nodes.find(x=>x.n===v.trim()&&x.id!==selected);if(!a||m.roads.some(r=>r.includes(a.id)&&r.includes(selected))){note('地点不存在或道路已连接');return}m.roads.push([selected,a.id]);save();render()};
 $('child').onclick=()=>{let m=active(),n=m.nodes.find(x=>x.id===selected);if(n.next){switchMap(n.next);return}if(mode==='house'){note('室内地图暂不再细分');return}const name=prompt('下级地图名称',n.n+' · '+(mode==='world'?'城中舆图':'宅院图'));if(!name?.trim())return;let id=uid();state.maps[id]={name:name.trim().slice(0,80),kind:mode==='world'?'city':'house',parent:mapId,parentNode:n.id,seed:id,rankBudget:3,variationHistory:[],width:800,height:600,nodes:[],roads:[],current:null};n.next=id;save();switchMap(id)};
-$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='PurrMap-map.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>2e6)throw Error('档案过大');let next=validate(JSON.parse(await f.text()));if(confirm('汇入将替換当前地图，确定？')){viewMemory.clear();state=next;save();switchMap(state.root)}}catch(e){note(e.message)}finally{$('file').value=''}};
-$('demo').onclick=()=>{if(confirm('载入试绘将替換当前地图，确定？')){viewMemory.clear();state=demoState();save();switchMap(state.root)}};$('clear').onclick=()=>{if(confirm('新建空白图将替換当前地图，确定？')){viewMemory.clear();state=blankState();save();switchMap(state.root)}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='PurrMap-map.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>2e6)throw Error('档案过大');let next=validate(JSON.parse(await f.text()));if(confirm('汇入将替換当前地图，确定？')){viewMemory.clear();paintedViewKey=null;state=next;save();switchMap(state.root)}}catch(e){note(e.message)}finally{$('file').value=''}};
+$('demo').onclick=()=>{if(confirm('载入试绘将替換当前地图，确定？')){viewMemory.clear();paintedViewKey=null;state=demoState();save();switchMap(state.root)}};$('clear').onclick=()=>{if(confirm('新建空白图将替換当前地图，确定？')){viewMemory.clear();paintedViewKey=null;state=blankState();save();switchMap(state.root)}};
 
 let viewFrame=0,lastViewBox='';
 function apply(){if(viewFrame)return;viewFrame=requestAnimationFrame(()=>{viewFrame=0;const value=tx+' '+ty+' '+W/zoom+' '+H/zoom;if(value!==lastViewBox){svg.setAttribute('viewBox',value);lastViewBox=value;}});}
